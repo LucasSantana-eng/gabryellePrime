@@ -3222,7 +3222,6 @@ R$ 130,00
                 paid: false,
                 pay: '',
                 accountPreview: true,
-                orderRefs: orders.map(order => `#${order.id}`).join(' • '),
                 by: currentUser?.name || orders[0].by || ''
             };
         }
@@ -4212,8 +4211,10 @@ R$ 130,00
             const brand = await thermalBrandMarkup();
             const location = o.type === 'MESA' ? `MESA: ${o.mesa}` : where(o).toUpperCase();
             const tableLocation = o.type === 'MESA' ? `<div class="tk-c tk-table-number">${esc(location)}</div>` : '';
-            const deliveryOrderNumber = o.type === 'DELIVERY' ? `<div class="tk-c tk-order-number">PEDIDO: #${esc(o.id)}</div>` : '';
-            const top = (t) => `${brand}<div class="tk-hr2"></div><div class="tk-c tk-b">${t}</div><div class="tk-hr"></div>${tableLocation}${deliveryOrderNumber}<div class="tk-row tk-meta">${deliveryOrderNumber ? '' : `<span>PEDIDO: #${o.id}</span>`}${tableLocation ? '' : `<span>${esc(location)}</span>`}</div><div class="tk-meta">DATA: ${dt}</div><div class="tk-meta">ATENDENTE: ${esc(o.by || '')}</div><div class="tk-hr"></div>`;
+            const orderNumber = o.type !== 'MESA' && (o.type === 'DELIVERY' || o.serviceType === 'RETIRADA')
+                ? `<div class="tk-c tk-order-number">PEDIDO: #${esc(o.id)}</div>` : '';
+            const locationRow = tableLocation ? '' : `<div class="tk-row tk-meta">${orderNumber ? '' : `<span>PEDIDO: #${esc(o.id)}</span>`}<span>${esc(location)}</span></div>`;
+            const top = (t) => `${brand}<div class="tk-hr2"></div><div class="tk-c tk-b">${t}</div><div class="tk-hr"></div>${tableLocation}${orderNumber}${locationRow}<div class="tk-meta">DATA: ${dt}</div><div class="tk-meta">ATENDENTE: ${esc(o.by || '')}</div><div class="tk-hr"></div>`;
             const messageMarkup = message => String(message || '').split(/\r?\n/)
                 .map(line => line.trim()).filter(Boolean)
                 .map(line => `<div>${esc(line)}</div>`).join('');
@@ -4243,8 +4244,6 @@ R$ 130,00
                     : o.cli ? `<div class="tk-b">CLIENTE</div><div>${esc(o.cli)}</div><div class="tk-hr"></div>` : '';
                 const pay = o.accountPreview ? 'PRÉ-CONTA • AGUARDE O PAGAMENTO' :
                     o.paid ? `PAGO • ${esc(o.pay)}` : (o.payPref ? `${o.serviceType === 'RETIRADA' ? 'Pagar na retirada' : 'Pagar na entrega'} • ${esc(o.payPref)}` : 'A RECEBER');
-                const orderRefs = o.accountPreview && o.orderRefs
-                    ? `<div class="tk-b">PEDIDOS: ${esc(o.orderRefs)}</div><div class="tk-hr"></div>` : '';
                 const subtotal = Number(o.sub ?? items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0));
                 const tableMessage = o.type === 'MESA' && qzSettings.tableMessage ? qzSettings.tableMessage : qzSettings.standardMessage;
                 const itemMarkup = items.map((item, index) => {
@@ -4270,7 +4269,7 @@ R$ 130,00
                         ? `<div class="tk-row tk-b"><span>Cliente paga (previsto)</span><span>${money(o.deliveryCash.tender)}</span></div><div class="tk-row tk-b"><span>Troco previsto</span><span>${money(o.deliveryCash.change)}</span></div>`
                         : '<div class="tk-c tk-b">Cliente não precisa de troco</div>'
                     : '';
-                h = top(type === 'cancel' ? 'COMPROVANTE DE CANCELAMENTO' : o.accountPreview ? 'PRÉ-CONTA DA MESA' : 'COMANDA GERAL') + orderRefs + cli
+                h = top(type === 'cancel' ? 'COMPROVANTE DE CANCELAMENTO' : o.accountPreview ? 'PRÉ-CONTA DA MESA' : 'COMANDA GERAL') + cli
                   + '<div class="tk-c tk-b">ITENS DA COMANDA</div><div class="tk-hr"></div>'
                   + itemMarkup
                   + '<div class="tk-hr2"></div><div class="tk-b">RESUMO DA CONTA</div>'

@@ -392,10 +392,10 @@ test('printed header keeps the restaurant name and details without a logo', asyn
     assert.doesNotMatch(markup, /<img\b/);
 });
 
-test('table and delivery identifiers use the restaurant name size on receipts', async () => {
+test('receipts show the table or a prominent delivery and pickup order number', async () => {
     const context = {
         thermalBrandMarkup: async () => '',
-        where: order => order.type === 'DELIVERY' ? 'Delivery' : `Mesa ${order.mesa}`,
+        where: order => order.type === 'DELIVERY' ? 'Delivery' : order.serviceType === 'RETIRADA' ? 'Retirada' : 'Balcão',
         esc: value => String(value),
         money: value => String(value),
         S: { menu: { ac: [] } },
@@ -422,11 +422,14 @@ test('table and delivery identifiers use the restaurant name size on receipts', 
 
     for (const [type, order] of [
         ['kitchen', tableOrder],
-        ['caixa', { ...tableOrder, accountPreview: true }]
+        ['caixa', tableOrder],
+        ['cancel', tableOrder],
+        ['caixa', { ...tableOrder, accountPreview: true, orderRefs: '#8 • #9' }]
     ]) {
         const markup = await thermalMarkup(type, order);
         assert.match(markup, /<div class="tk-c tk-table-number">MESA: 12<\/div>/);
-        assert.match(markup, /PEDIDO: #8/);
+        assert.doesNotMatch(markup, /PEDIDOS?:\s*#/);
+        assert.doesNotMatch(markup, /#8|#9/);
     }
     assert.match(html, /\.tk-brand,\s*\.tk-table-number,\s*\.tk-order-number\s*\{[^}]*font-size:\s*16px/);
     for (const type of ['kitchen', 'caixa', 'cancel']) {
@@ -435,9 +438,16 @@ test('table and delivery identifiers use the restaurant name size on receipts', 
         assert.equal((delivery.match(/PEDIDO: #8/g) || []).length, 1);
         assert.match(delivery, /<span>DELIVERY<\/span>/);
     }
-    const pickup = await thermalMarkup('caixa', { ...tableOrder, type: 'BALCAO', serviceType: 'RETIRADA', payPref: 'PIX' });
-    assert.match(pickup, /Pagar na retirada • PIX/);
-    assert.match(pickup, /<span>PEDIDO: #8<\/span>/);
+    for (const type of ['kitchen', 'caixa', 'cancel']) {
+        const pickup = await thermalMarkup(type, { ...tableOrder, type: 'BALCAO', serviceType: 'RETIRADA', payPref: 'PIX' });
+        assert.match(pickup, /<div class="tk-c tk-order-number">PEDIDO: #8<\/div>/);
+        assert.equal((pickup.match(/PEDIDO: #8/g) || []).length, 1);
+        assert.match(pickup, /<span>RETIRADA<\/span>/);
+        if (type === 'caixa') assert.match(pickup, /Pagar na retirada • PIX/);
+    }
+    const counter = await thermalMarkup('caixa', { ...tableOrder, type: 'BALCAO' });
+    assert.match(counter, /<span>PEDIDO: #8<\/span>/);
+    assert.match(counter, /<span>BALCÃO<\/span>/);
     const adjusted = await thermalMarkup('caixa', {
         ...tableOrder, accountPreview: true, removedService: 3, discount: 5, total: 25
     });
