@@ -112,6 +112,34 @@ test('production batches omit excluded categories and keep other routing', () =>
     );
 });
 
+test('order changes reach the original sector even when its item was removed', () => {
+    const context = {
+        qzSettings: {
+            categorySectors: { Bebidas: 'preparation', Pizzas: 'kitchen' },
+            sectors: [{ id: 'kitchen' }, { id: 'preparation' }]
+        }
+    };
+    const batches = extractFunction(
+        '        function productionPrintBatches(',
+        '        async function savePrintAgentToken(',
+        'productionPrintBatches',
+        context
+    )({
+        orderEditPrint: true,
+        items: [{ name: 'Suco', category: 'Bebidas' }],
+        editChanges: [
+            { action: 'removido', item: { name: 'Pizza', category: 'Pizzas' } },
+            { action: 'adicionado', item: { name: 'Suco', category: 'Bebidas' } }
+        ]
+    });
+    const pizza = batches.find(batch => batch.printSectorId === 'kitchen');
+    const drink = batches.find(batch => batch.printSectorId === 'preparation');
+    assert.equal(pizza.items.length, 0);
+    assert.equal(pizza.editChanges[0].action, 'removido');
+    assert.equal(drink.items[0].name, 'Suco');
+    assert.equal(drink.editChanges[0].action, 'adicionado');
+});
+
 test('automatic printing schedules an order only once per browser session', async () => {
     let printCount = 0;
     const context = {
@@ -454,6 +482,30 @@ test('receipts show the table or a prominent delivery and pickup order number', 
     assert.match(adjusted, /Serviço removido/);
     assert.match(adjusted, /Desconto/);
     assert.match(adjusted, /TOTAL DA CONTA<\/span><span>25<\/span>/);
+});
+
+test('updated order receipt identifies additions and removals and prints current items', async () => {
+    const context = {
+        thermalBrandMarkup: async () => '', where: () => 'Delivery', esc: String, money: String,
+        S: { menu: { ac: [] } }, qzSettings: { layoutDensity: 'compact', options: {} },
+        tkEnd: '', window: {}
+    };
+    const markup = await extractFunction(
+        '        async function thermalMarkup(', '        async function printThermal(', 'thermalMarkup', context
+    )('kitchen', {
+        id: 8, type: 'DELIVERY', at: Date.now(), orderEditPrint: true, total: 40,
+        items: [{ name: 'Pizza Grande', qty: 1, price: 40, det: [] }],
+        editChanges: [
+            { action: 'removido', item: { name: 'Pizza Média', qty: 1, det: [] } },
+            { action: 'adicionado', item: { name: 'Pizza Grande', qty: 1, det: [] } }
+        ]
+    });
+    assert.match(markup, /PEDIDO: #8/);
+    assert.match(markup, /REMOVIDO/);
+    assert.match(markup, /Pizza Média/);
+    assert.match(markup, /ADICIONADO/);
+    assert.match(markup, /PEDIDO ATUALIZADO/);
+    assert.match(markup, /PIZZA GRANDE/);
 });
 
 test('table adjustments remove service and distribute discounts in cents across orders', () => {

@@ -53,7 +53,7 @@ test('pickup form stores the chosen payment without charging, allowing cancellat
     const context = {
         S: { orders: [], seq: 1, caixa: { movs: [] }, menu: { svc: 10 } },
         cart: [{ name: 'Pizza', qty: 1, price: 20 }],
-        currentUser: { id: 1, name: 'Atendente' }, cliLoaded: false,
+        currentUser: { id: 1, name: 'Atendente' }, cliLoaded: false, editingOrder: null,
         $: id => fields[id] || (fields[id] = { value: '', classList: { add() {} } }),
         syncSharedState: async () => true, caixaAberto: () => false,
         cartTaxa: () => 0, cartSvc: () => 0,
@@ -145,6 +145,7 @@ test('kitchen lets administrators cancel paid and unpaid orders already in produ
     const elements = {};
     let admin = false;
     const context = {
+        users: [],
         S: { orders: [
             { id: 1, type: 'DELIVERY', status: 'PENDENTE', paid: false, items: [] },
             { id: 2, type: 'BALCAO', serviceType: 'RETIRADA', status: 'PENDENTE', paid: false, items: [] },

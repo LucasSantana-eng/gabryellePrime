@@ -26,7 +26,8 @@ function setup(order, options = {}) {
         renderAll: () => { renders++; },
         save: async () => { saves++; return true; },
         qzSettings: { options: { printCancellation: true } },
-        printThermal: () => { prints++; }
+        printThermal: () => { prints++; },
+        printOrderEdit: async () => true
     };
     vm.runInNewContext(`${html.slice(start, end)}\nthis.edit = removerItemMesa;`, context);
     return { context, messages, get saves() { return saves; }, get renders() { return renders; }, get prints() { return prints; } };
@@ -142,6 +143,7 @@ test('table details expose separate quantity and removal controls for each order
         ORDER_DELAY_MINUTES: 60,
         formatOrderAge: () => '1 min',
         stLabel: () => ['Aberta'],
+        canEditOrder: () => true,
         esc: value => value,
         money: value => String(value)
     };
@@ -149,5 +151,6 @@ test('table details expose separate quantity and removal controls for each order
     assert.match(panel.innerHTML, /removerItemMesa\(12, 0, false\)/);
     assert.match(panel.innerHTML, /removerItemMesa\(12, 0, true\)/);
     assert.match(panel.innerHTML, /removerItemMesa\(12, 1, true\)/);
+    assert.match(panel.innerHTML, /beginOrderEdit\(12\)/);
     assert.doesNotMatch(panel.innerHTML, /removerItemMesa\(12, 1, false\)/);
 });

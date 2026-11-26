@@ -357,8 +357,8 @@
             <section id="tab-equipe" class="tab-content hidden space-y-6">
                 <div class="flex justify-between items-center bg-dark-card p-4 rounded-xl border border-dark-border">
                     <div>
-                        <h2 class="text-xl font-bold text-white">Garçons & Usuários do Sistema</h2>
-                        <p class="text-xs text-gray-400">Cadastre, edite ou remova funcionários e PINs de acesso.</p>
+                        <h2 class="text-xl font-bold text-white">Equipe e Usuários do Sistema</h2>
+                        <p class="text-xs text-gray-400">Cadastre funcionários e PINs de acesso. Entregadores não precisam de PIN.</p>
                     </div>
                     <button onclick="openUserModalForAdd()" class="bg-gold-500 hover:bg-gold-600 text-black text-xs font-bold px-4 py-2 rounded-lg flex items-center space-x-1 transition">
                         <i data-lucide="user-plus" class="w-4 h-4"></i>
@@ -383,11 +383,6 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-3">
-                    <div><h3 class="font-bold text-sm text-white">Entregadores</h3><p class="text-xs text-gray-400 mt-1">Cadastre os nomes para selecionar na expedição. Não é necessário PIN.</p></div>
-                    <div class="flex gap-2"><input id="delivery-driver-name" maxlength="80" placeholder="Nome do entregador" aria-label="Nome do entregador" class="flex-1 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><button type="button" onclick="addDeliveryDriver()" class="bg-gold-500 text-black text-xs font-bold px-3 py-2 rounded-lg">Cadastrar</button></div>
-                    <div id="delivery-drivers-list" class="space-y-2"></div>
-                </div>
             </section>
 
             <!-- MÓDULO 3: NOVO PEDIDO (CARDÁPIO + CARRINHO) -->
@@ -400,6 +395,11 @@
                     </div>
                     <div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-3 h-fit xl:sticky xl:top-0">
                         <h3 class="font-bold text-sm text-gold-500 tracking-wide">PEDIDO ATUAL</h3>
+                        <div id="edit-order-banner" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200">
+                            <span id="edit-order-context"></span>
+                            <button type="button" onclick="cancelOrderEdit()" class="ml-2 underline">Cancelar edição</button>
+                        </div>
+                        <div id="order-entry-details" class="space-y-2">
                         <div class="grid grid-cols-2 gap-2">
                             <select id="o-type" onchange="onTypeChange()" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500"><option value="MESA">Mesa</option><option value="BALCAO">Balcão / no local</option><option value="RETIRADA">Retirada</option><option value="DELIVERY">Delivery</option></select>
                             <select id="o-mesa" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500"></select>
@@ -424,6 +424,7 @@
                         <div id="o-counter-box" class="hidden">
                             <input id="o-counter-cli" autocomplete="name" placeholder="Nome do cliente que vai retirar / balcão" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
                         </div>
+                        </div>
                         <div id="cart-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
                         <div id="cart-svc-row" class="hidden border-t border-dark-border pt-2"><div class="flex justify-between items-center text-xs text-gray-300"><label class="flex items-center gap-2"><input id="o-svc" type="checkbox" checked onchange="renderCart()"> Taxa de serviço (<span id="svc-pct"></span>%)</label><span id="cart-svc"></span></div></div>
                         <div class="flex justify-between font-bold text-sm text-gold-400 border-t border-dark-border pt-2"><span>TOTAL</span><span id="cart-total">R$ 0,00</span></div>
@@ -443,7 +444,7 @@
                             </div>
                         </div>
                         <p id="o-mesa-payment-note" class="hidden text-[11px] text-gray-400">A mesa continuará aberta. O pagamento será confirmado ao fechar a conta.</p>
-                        <label class="flex items-center gap-2 text-xs text-gray-400"><input id="o-print" type="checkbox" checked> Imprimir comanda (cozinha e caixa)</label>
+                        <label id="o-print-row" class="flex items-center gap-2 text-xs text-gray-400"><input id="o-print" type="checkbox" checked> Imprimir comanda (cozinha e caixa)</label>
                         <button onclick="createOrder()" class="w-full bg-gold-500 hover:bg-gold-600 text-black font-bold py-2.5 rounded-lg text-xs"><span id="o-submit-label">FINALIZAR PEDIDO</span></button>
                     </div>
                 </div>
@@ -716,9 +717,10 @@
                         <option value="GARCOM">GARÇOM</option>
                         <option value="CAIXA">CAIXA</option>
                         <option value="GERENTE">GERENTE</option>
+                        <option value="ENTREGADOR">ENTREGADOR (sem login)</option>
                     </select>
                 </div>
-                <div>
+                <div id="modal-user-pin-box">
                     <label id="modal-user-pin-label" class="block text-gray-400 mb-1">Código PIN (4 dígitos)</label>
                     <input type="password" id="modal-user-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2.5 text-gray-200 font-mono tracking-widest focus:outline-none focus:border-gold-500">
                 </div>
@@ -986,23 +988,26 @@ R$ 130,00
 
         // Carrega utilizadores da tabela 'usuarios' do Supabase
         async function loadUsersFromSupabase() {
-            if (!supabaseClient) return;
+            if (!supabaseClient) return false;
             try {
-                const { data, error } = await supabaseClient.from('usuarios').select('*').eq('active', true);
+                const { data, error } = await supabaseClient.from('usuarios').select('*').order('id');
                 if (error) {
                     console.error('Erro ao carregar usuários do Supabase:', error);
                     setSupabaseStatus('Supabase com erro');
-                    return;
+                    return false;
                 }
+                if (!Array.isArray(data)) throw new Error('Resposta inválida ao carregar funcionários.');
                 setSupabaseStatus('Supabase On', true);
-                if (data && data.length > 0) {
+                if (JSON.stringify(users) !== JSON.stringify(data)) {
                     users = data;
-                    populateUserSelect();
                     renderUsersTable();
+                    renderKDS();
                 }
+                return true;
             } catch (err) {
                 console.error('Erro ao carregar usuários do Supabase:', err);
                 setSupabaseStatus('Supabase com erro');
+                return false;
             }
         }
 
@@ -1174,10 +1179,17 @@ R$ 130,00
                     }
                 });
             if (!sharedStateSyncTimer) sharedStateSyncTimer = setInterval(syncSharedState, 5000);
+            setInterval(loadUsersFromSupabase, 15000);
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') syncSharedState();
+                if (document.visibilityState === 'visible') {
+                    syncSharedState();
+                    loadUsersFromSupabase();
+                }
             });
-            window.addEventListener('focus', syncSharedState);
+            window.addEventListener('focus', () => {
+                syncSharedState();
+                loadUsersFromSupabase();
+            });
         }
 
         async function syncSharedState() {
@@ -1716,7 +1728,7 @@ R$ 130,00
             if (tabId === 'cardapio') renderCardapioAdmin();
             if (tabId === 'config-impressao') renderQzSettings();
             if (tabId === 'novo-pedido') renderMenu();
-            if (tabId === 'equipe') renderDeliveryDrivers();
+            if (tabId === 'equipe') loadUsersFromSupabase();
             if (tabId === 'mesas') {
                 renderMesasGrid();
                 syncSharedState();
@@ -1733,9 +1745,11 @@ R$ 130,00
 
         function populateUserSelect() {
             const select = document.getElementById('login-user-select');
+            const previousId = select.value;
             const availableUsers = currentUser?.role === 'GERENTE' ? users.filter(user => user.role !== 'ADMIN') : users;
-            select.innerHTML = availableUsers.filter(u => u.active).map(u => `<option value="${u.id}">${esc(u.name)} (${esc(u.role)})</option>`).join('');
-            updateLoginPinRequirements();
+            select.innerHTML = availableUsers.filter(u => u.active && u.role !== 'ENTREGADOR').map(u => `<option value="${u.id}">${esc(u.name)} (${esc(u.role)})</option>`).join('');
+            if (Array.from(select.options).some(option => option.value === previousId)) select.value = previousId;
+            if (select.value !== previousId || !previousId) updateLoginPinRequirements();
         }
 
         function updateLoginPinRequirements() {
@@ -1751,8 +1765,10 @@ R$ 130,00
         }
 
         function updateUserPinRequirements() {
-            const length = pinLengthForRole(document.getElementById('modal-user-role').value);
+            const role = document.getElementById('modal-user-role').value;
+            const length = pinLengthForRole(role);
             const pin = document.getElementById('modal-user-pin');
+            document.getElementById('modal-user-pin-box').classList.toggle('hidden', role === 'ENTREGADOR');
             pin.maxLength = length;
             pin.pattern = `[0-9]{${length}}`;
             document.getElementById('modal-user-pin-label').textContent = `Código PIN (${length} dígitos)`;
@@ -1768,7 +1784,7 @@ R$ 130,00
             const selectedId = parseInt(document.getElementById('login-user-select').value);
             const user = users.find(u => u.id === selectedId);
 
-            if (user && String(user.pin) === document.getElementById('pin-input').value) {
+            if (user && user.active && user.role !== 'ENTREGADOR' && String(user.pin) === document.getElementById('pin-input').value) {
                 currentUser = user;
                 updateRolePermissions();
                 renderUsersTable();
@@ -1793,49 +1809,41 @@ R$ 130,00
         }
 
         // --- GESTÃO DE FUNCIONÁRIOS (ADICIONAR, EDITAR, EXCLUIR) ---
-        function renderDeliveryDrivers() {
-            $('delivery-drivers-list').innerHTML = (S.deliveryDrivers || []).map((driver, index) =>
-                `<div class="flex justify-between items-center gap-2 text-xs text-gray-200"><span>${esc(driver.name)} ${driver.active ? '' : '<span class="text-gray-500">(inativo)</span>'}</span><button type="button" onclick="toggleDeliveryDriver(${index})" class="text-gold-400">${driver.active ? 'Inativar' : 'Reativar'}</button></div>`
-            ).join('') || '<p class="text-xs text-gray-500">Nenhum entregador cadastrado.</p>';
-        }
-        async function addDeliveryDriver() {
-            if (!canManagePromotions()) return toast('Apenas administradores e gerentes podem cadastrar entregadores.');
-            const name = $('delivery-driver-name').value.trim();
-            if (!name) return toast('Informe o nome do entregador.');
-            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
-            S.deliveryDrivers = S.deliveryDrivers || [];
-            if (S.deliveryDrivers.some(driver => driver.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return toast('Já existe um entregador com esse nome.');
-            S.deliveryDrivers.push({ id: window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, name, active: true });
-            $('delivery-driver-name').value = '';
-            renderDeliveryDrivers();
-            renderKDS();
-            if (await save()) toast('Entregador cadastrado.');
-        }
-        async function toggleDeliveryDriver(index) {
+        async function toggleDeliveryDriver(id) {
             if (!canManagePromotions()) return toast('Apenas administradores e gerentes podem alterar entregadores.');
-            const driver = (S.deliveryDrivers || [])[index];
+            const driver = users.find(candidate => candidate.id === id && candidate.role === 'ENTREGADOR');
             if (!driver) return toast('Entregador não encontrado.');
-            const snapshot = JSON.stringify(driver);
-            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
-            const updated = (S.deliveryDrivers || []).find(candidate => candidate.id === driver.id);
-            if (!updated || JSON.stringify(updated) !== snapshot) return toast('O cadastro foi alterado. Confira e tente novamente.');
-            updated.active = !updated.active;
-            renderDeliveryDrivers();
-            renderKDS();
-            if (await save()) toast(updated.active ? 'Entregador reativado.' : 'Entregador inativado.');
+            if (!await loadUsersFromSupabase()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
+            const current = users.find(candidate => candidate.id === id && candidate.role === 'ENTREGADOR');
+            if (!current || current.active !== driver.active) return toast('O cadastro foi alterado. Confira e tente novamente.');
+            try {
+                const { data, error } = await supabaseClient.from('usuarios')
+                    .update({ active: !current.active }).eq('id', id).eq('role', 'ENTREGADOR')
+                    .eq('active', current.active).select().maybeSingle();
+                if (error) return reportSupabaseError('Erro ao alterar entregador', error);
+                if (!data) return toast('O cadastro foi alterado. Confira e tente novamente.');
+                users = users.map(user => user.id === id ? data : user);
+                renderUsersTable();
+                renderKDS();
+                toast(data.active ? 'Entregador reativado.' : 'Entregador inativado.');
+            } catch (error) {
+                reportSupabaseError('Erro ao alterar entregador', error);
+            }
         }
         function renderUsersTable() {
             const tbody = document.getElementById('users-table-body');
-            const visibleUsers = isAdmin() ? users : users.filter(user => user.role !== 'ADMIN');
+            const visibleUsers = users.filter(user => (user.active || user.role === 'ENTREGADOR') && (isAdmin() || user.role !== 'ADMIN'));
             tbody.innerHTML = visibleUsers.map(u => `
                 <tr class="hover:bg-dark-hover transition">
                     <td class="p-4 font-semibold text-white">${esc(u.name)}</td>
                     <td class="p-4"><span class="px-2 py-1 rounded text-[10px] font-bold bg-dark-bg border border-dark-border text-gold-500">${esc(u.role)}</span></td>
-                    <td class="p-4 font-mono text-xs">••••••••</td>
+                    <td class="p-4 font-mono text-xs">${u.role === 'ENTREGADOR' ? 'Sem login' : '••••••••'}</td>
                     <td class="p-4"><span class="text-xs ${u.active ? 'text-emerald-400' : 'text-red-400'}">${u.active ? 'Ativo' : 'Inativo'}</span></td>
                     <td class="p-4 text-right space-x-2">
                         ${isAdmin() ? `<button onclick="openUserModalForEdit(${Number(u.id)})" class="text-xs text-gold-400 hover:text-white font-medium">Editar</button>` : ''}
-                        <button onclick="deleteUser(${u.id})" class="text-xs text-red-400 hover:text-red-300 font-medium">Excluir</button>
+                        ${u.role === 'ENTREGADOR'
+                            ? `<button onclick="toggleDeliveryDriver(${Number(u.id)})" class="text-xs text-gold-400 hover:text-white font-medium">${u.active ? 'Inativar' : 'Reativar'}</button>`
+                            : `<button onclick="deleteUser(${Number(u.id)})" class="text-xs text-red-400 hover:text-red-300 font-medium">Excluir</button>`}
                     </td>
                 </tr>
             `).join('');
@@ -1864,7 +1872,7 @@ R$ 130,00
             document.getElementById('edit-user-id').value = user.id;
             document.getElementById('modal-user-name').value = user.name;
             document.getElementById('modal-user-role').value = user.role;
-            document.getElementById('modal-user-pin').value = user.pin;
+            document.getElementById('modal-user-pin').value = user.pin || '';
             document.getElementById('user-modal-title').innerText = 'Editar Funcionário';
             updateUserPinRequirements();
             document.getElementById('user-modal').classList.remove('hidden');
@@ -1886,11 +1894,11 @@ R$ 130,00
             if (!currentUser) return toast('Faça login para gerenciar funcionários.');
             if (!isAdmin() && currentUser.role !== 'GERENTE') return toast('Seu perfil não pode gerenciar funcionários.');
             if (!isAdmin() && id) return toast('Gerentes podem adicionar ou remover funcionários, não editá-los.');
-            if (!['ADMIN', 'GERENTE', 'GARCOM', 'CAIXA'].includes(role) || (!isAdmin() && role === 'ADMIN')) {
+            if (!['ADMIN', 'GERENTE', 'GARCOM', 'CAIXA', 'ENTREGADOR'].includes(role) || (!isAdmin() && role === 'ADMIN')) {
                 return toast('Gerentes podem cadastrar funcionários até o perfil de gerente; somente administradores podem cadastrar administradores.');
             }
-            if (!name || pin.length !== requiredPinLength || !/^\d+$/.test(pin)) {
-                alert(`Preencha o nome e um PIN válido de ${requiredPinLength} dígitos.`);
+            if (!name || (role !== 'ENTREGADOR' && (pin.length !== requiredPinLength || !/^\d+$/.test(pin)))) {
+                alert(role === 'ENTREGADOR' ? 'Preencha o nome do entregador.' : `Preencha o nome e um PIN válido de ${requiredPinLength} dígitos.`);
                 return;
             }
 
@@ -1900,7 +1908,17 @@ R$ 130,00
                 return;
             }
 
-            const userData = { name, role, pin, active: true };
+            if (!await loadUsersFromSupabase()) return toast('Não foi possível atualizar os funcionários. Verifique a conexão.');
+            const existing = id ? users.find(user => String(user.id) === String(id)) : null;
+            if (id && !existing) return toast('Funcionário não encontrado. Atualize a lista e tente novamente.');
+            if (role === 'ENTREGADOR' && users.some(user => user.role === 'ENTREGADOR' && String(user.id) !== String(id)
+                && user.name.trim().toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
+                return toast('Já existe um entregador com esse nome.');
+            }
+            const userData = { name, role, pin: role === 'ENTREGADOR' ? null : pin, active: existing ? existing.active : true };
+            if (role === 'ENTREGADOR') {
+                userData.delivery_driver_id = existing?.delivery_driver_id || window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            }
             try {
                 if (id) {
                     const { data, error } = await supabaseClient
@@ -1941,6 +1959,7 @@ R$ 130,00
             setSupabaseStatus('Supabase On', true);
             closeUserModal();
             renderUsersTable();
+            renderKDS();
         }
 
         async function deleteUser(id) {
@@ -1948,8 +1967,9 @@ R$ 130,00
             if (!isAdmin() && currentUser.role !== 'GERENTE') return toast('Seu perfil não pode gerenciar funcionários.');
             const target = users.find(user => String(user.id) === String(id));
             if (!target) return toast('Funcionário não encontrado.');
+            if (target.role === 'ENTREGADOR') return toast('Para preservar o histórico de entregas, inative o entregador.');
             if (!isAdmin() && target.role === 'ADMIN') return toast('Gerentes não podem remover nem consultar o administrador.');
-            if (users.length <= 1) {
+            if (target.active && users.filter(user => user.active && user.role !== 'ENTREGADOR').length <= 1) {
                 alert('Não é possível excluir o último utilizador ativo do sistema.');
                 return;
             }
@@ -2134,7 +2154,7 @@ R$ 130,00
         } catch (error) {
             console.error('Não foi possível carregar o token do agente de impressão:', error);
         }
-        let cart = [], curCat = 'Pizzas', pm = null, selectedMesa = null, selectedCashHistoryId = null, expandedOrderId = null, pendingPaymentTarget = null, pendingPaymentCorrection = null;
+        let cart = [], curCat = 'Pizzas', pm = null, selectedMesa = null, selectedCashHistoryId = null, expandedOrderId = null, pendingPaymentTarget = null, pendingPaymentCorrection = null, editingOrder = null;
 
         const $ = id => document.getElementById(id);
         const money = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
@@ -2706,19 +2726,23 @@ R$ 130,00
 
         function productionPrintBatches(order) {
             const batches = new Map();
-            (order.items || []).forEach(item => {
+            const addItem = (item, changed = false) => {
                 const configuredSectorId = qzSettings.categorySectors[item.category];
                 if (configuredSectorId === 'none') return;
                 const sectorId = qzSettings.sectors.some(sector => sector.id === configuredSectorId && sector.id !== 'general')
                     ? configuredSectorId
                     : 'kitchen';
-                if (!batches.has(sectorId)) batches.set(sectorId, []);
-                batches.get(sectorId).push(item);
-            });
-            return [...batches].map(([sectorId, items]) => ({
+                if (!batches.has(sectorId)) batches.set(sectorId, { items: [], changes: [] });
+                if (changed) batches.get(sectorId).changes.push(item);
+                else batches.get(sectorId).items.push(item);
+            };
+            (order.items || []).forEach(item => addItem(item));
+            if (order.orderEditPrint) (order.editChanges || []).forEach(change => addItem(change.item, true));
+            return [...batches].map(([sectorId, batch]) => ({
                 ...order,
                 printSectorId: sectorId,
-                items
+                items: batch.items,
+                ...(order.orderEditPrint ? { editChanges: (order.editChanges || []).filter(change => batch.changes.includes(change.item)) } : {})
             }));
         }
 
@@ -2989,6 +3013,25 @@ R$ 130,00
             renderPM();
             $('pizza-modal').classList.remove('hidden'); $('pizza-modal').classList.add('flex');
         }
+        function editCartPizza(index) {
+            const item = cart[index];
+            const size = SIZES.findIndex(value => item?.name === `Pizza ${value}` || item?.name === `Pizza ${value} Doce`);
+            if (size < 0 || !Array.isArray(item.det)) return toast('Esta pizza não pode ser alterada automaticamente. Remova e adicione novamente.');
+            const flavors = item.det.filter(detail => !detail.startsWith('+ '));
+            const addons = item.det.filter(detail => detail.startsWith('+ ')).map(detail => S.menu.ac.findIndex(addon => addon[0] === detail.slice(2)));
+            if (!flavors.length || flavors.some(name => !PZ.some(flavor => flavor[0] === name) && !DOCE.some(flavor => flavor[0] === name)) || addons.some(index => index < 0)) {
+                return toast('Sabores ou acréscimos não estão mais no cardápio. Remova a pizza e adicione novamente.');
+            }
+            openPizza(null, item.category === 'Pizzas Doces' ? 1 : 0);
+            pm.s = size;
+            pm.sizeSelected = false;
+            pm.fl = [...flavors];
+            pm.ac = addons;
+            pm.q = item.qty;
+            pm.o = item.obs || '';
+            pm.editIndex = index;
+            renderPM();
+        }
         function closePizza() { $('pizza-modal').classList.add('hidden'); $('pizza-modal').classList.remove('flex'); }
         function isMixedPizza() {
             return pm.fl.some(name => PZ.some(flavor => flavor[0] === name))
@@ -3054,7 +3097,11 @@ R$ 130,00
             if (isMixedPizza() && (!S.menu.pt[pm.s] || !S.menu.pd[pm.s])) return toast('Configure os preços de pizza salgada e doce para este tamanho em Cardápio / Preços.');
             const sweet = pizzaIsSweet();
             if (!pmPrice() || !(sweet ? S.menu.pd : S.menu.pt)[pm.s]) return toast('Tamanho sem preço. Defina em Cardápio / Preços.');
-            addCart({ name: `Pizza ${SIZES[pm.s]}${sweet ? ' Doce' : ''}`, category: sweet ? 'Pizzas Doces' : 'Pizzas', qty: pm.q, price: pmPrice(), det: [...pm.fl, ...pm.ac.map(i => '+ ' + S.menu.ac[i][0])], obs: pm.o.trim() });
+            const item = { name: `Pizza ${SIZES[pm.s]}${sweet ? ' Doce' : ''}`, category: sweet ? 'Pizzas Doces' : 'Pizzas', qty: pm.q, price: pmPrice(), det: [...pm.fl, ...pm.ac.map(i => '+ ' + S.menu.ac[i][0])], obs: pm.o.trim() };
+            if (Number.isInteger(pm.editIndex)) {
+                cart[pm.editIndex] = item;
+                renderCart();
+            } else addCart(item);
             closePizza();
         }
 
@@ -3065,9 +3112,12 @@ R$ 130,00
         }
         function qty(i, d) { cart[i].qty += d; if (cart[i].qty < 1) cart.splice(i, 1); renderCart(); }
         function obsItem(i) { const o = prompt('Observação do item (ex: arroz, sem gelo):', cart[i].obs); if (o !== null) { cart[i].obs = o.trim(); renderCart(); } }
-        function cartTaxa() { return $('o-type').value === 'DELIVERY' ? (parseFloat($('o-taxa').value) || 0) : 0; }
+        function cartTaxa() { return editingOrder ? Number(editingOrder.order.taxa || 0) : $('o-type').value === 'DELIVERY' ? (parseFloat($('o-taxa').value) || 0) : 0; }
         function cartSub() { return cart.reduce((a, x) => a + x.qty * x.price, 0); }
-        function cartSvc() { return $('o-type').value === 'MESA' && $('o-svc').checked ? +(cartSub() * S.menu.svc / 100).toFixed(2) : 0; }
+        function cartSvc() {
+            if (editingOrder) return editedOrderTotals(editingOrder.order, cart).svc;
+            return $('o-type').value === 'MESA' && $('o-svc').checked ? +(cartSub() * S.menu.svc / 100).toFixed(2) : 0;
+        }
         function calculateDeliveryChange(needed, tenderValue, total) {
             if (needed !== 'yes' && needed !== 'no') return { error: 'Informe se o cliente precisa de troco.' };
             if (needed === 'no') return { needsChange: false };
@@ -3079,6 +3129,7 @@ R$ 130,00
             return { needsChange: true, tender: tenderCents / 100, change: (tenderCents - totalCents) / 100 };
         }
         function renderDeliveryChange() {
+            if (editingOrder) return;
             const show = $('o-type').value === 'DELIVERY' && $('o-pay').value === 'Dinheiro';
             const needed = $('o-change-needed').value;
             $('o-change-box').classList.toggle('hidden', !show);
@@ -3088,10 +3139,11 @@ R$ 130,00
             $('o-change-preview').textContent = result.error || `Troco previsto: ${money(result.change)}`;
         }
         function renderCart() {
-            $('cart-list').innerHTML = cart.map((x, i) => `<div class="bg-dark-bg border border-dark-border rounded-lg p-2 text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-white">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${x.det.map(d => `<div class="text-gray-400 pl-2">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="text-amber-400 pl-2">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-4 mt-1 text-gray-400"><button onclick="qty(${i},-1)">−</button><button onclick="qty(${i},1)">+</button><button onclick="obsItem(${i})" class="hover:text-gold-500">obs</button><button onclick="cart.splice(${i},1);renderCart()" class="text-red-400 ml-auto">remover</button></div></div>`).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum item adicionado</p>';
-            const svc = cartSvc(), mesa = $('o-type').value === 'MESA';
-            $('cart-svc-row').classList.toggle('hidden', !mesa); $('svc-pct').textContent = S.menu.svc; $('cart-svc').textContent = money(svc);
-            $('cart-total').textContent = money(cartSub() + cartTaxa() + svc);
+            $('cart-list').innerHTML = cart.map((x, i) => `<div class="bg-dark-bg border border-dark-border rounded-lg p-2 text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-white">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${(x.det || []).map(d => `<div class="text-gray-400 pl-2">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="text-amber-400 pl-2">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-4 mt-1 text-gray-400"><button onclick="qty(${i},-1)">−</button><button onclick="qty(${i},1)">+</button><button onclick="obsItem(${i})" class="hover:text-gold-500">obs</button>${editingOrder && /^Pizza /.test(x.name) ? `<button onclick="editCartPizza(${i})" class="text-gold-400">alterar pizza</button>` : ''}<button onclick="cart.splice(${i},1);renderCart()" class="text-red-400 ml-auto">remover</button></div></div>`).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum item adicionado</p>';
+            const svc = cartSvc(), mesa = editingOrder ? editingOrder.order.type === 'MESA' : $('o-type').value === 'MESA';
+            $('cart-svc-row').classList.toggle('hidden', !mesa); $('svc-pct').textContent = editingOrder ? editedOrderTotals(editingOrder.order, cart).svcPct : S.menu.svc; $('cart-svc').textContent = money(svc);
+            $('o-svc').disabled = Boolean(editingOrder);
+            $('cart-total').textContent = money(editingOrder ? editedOrderTotals(editingOrder.order, cart).total : cartSub() + cartTaxa() + svc);
             renderDeliveryChange();
         }
 
@@ -3142,7 +3194,135 @@ R$ 130,00
             S.caixa.movs.push({ t: Date.now(), type: 'Venda', desc: `Pedido Nº ${o.id} (${where(o)})`, pay: p, v: o.total, orderId: o.id, orderType: o.type, by: o.by || '' });
             return true;
         }
+        function editedOrderTotals(order, items) {
+            const sub = Math.round(items.reduce((sum, item) => sum + Number(item.qty) * Number(item.price), 0) * 100) / 100;
+            const oldSub = Number(order.sub || 0);
+            const enabled = order.svcEnabled ?? (Number(order.svc || 0) > 0 || Number(order.removedService || 0) > 0);
+            const rate = order.svcPct != null ? Number(order.svcPct) : oldSub > 0
+                ? (Number(order.svc || 0) + Number(order.removedService || 0)) * 100 / oldSub : 0;
+            const service = enabled ? Math.round(sub * rate) / 100 : 0;
+            const serviceRemoved = order.serviceRemoved ?? (Number(order.removedService || 0) > 0);
+            const removedService = serviceRemoved ? service : 0;
+            const svc = serviceRemoved ? 0 : service;
+            return { sub, svc, removedService, serviceRemoved, svcEnabled: enabled, svcPct: rate,
+                total: Math.round((sub + Number(order.taxa || 0) + svc - Number(order.discount || 0)) * 100) / 100 };
+        }
+        function orderItemChanges(before, after) {
+            const key = item => JSON.stringify([item.name, item.category || '', Number(item.price), item.det || [], item.obs || '']);
+            const entries = new Map();
+            for (const [items, direction] of [[before, -1], [after, 1]]) {
+                for (const item of items) {
+                    const itemKey = key(item);
+                    const entry = entries.get(itemKey) || { item: { ...item }, quantity: 0 };
+                    entry.quantity += direction * Number(item.qty);
+                    entries.set(itemKey, entry);
+                }
+            }
+            return [...entries.values()].filter(entry => entry.quantity !== 0)
+                .map(entry => ({ action: entry.quantity > 0 ? 'adicionado' : 'removido', item: { ...entry.item, qty: Math.abs(entry.quantity) } }));
+        }
+        function canEditPaidOrder() {
+            return ['ADMIN', 'GERENTE', 'CAIXA'].includes(currentUser?.role);
+        }
+        function canEditOrder(order) {
+            return Boolean(currentUser) && (currentUser.role !== 'GARCOM' || order.type === 'MESA')
+                && (!order.paid || canEditPaidOrder());
+        }
+        async function printOrderEdit(order) {
+            return isPrintAgentConnected() && await printBothThermal(order);
+        }
+        async function beginOrderEdit(id) {
+            if (!currentUser) return toast('Faça login antes de alterar um pedido.');
+            if (editingOrder || cart.length) return toast('Finalize ou limpe o pedido atual antes de editar outro.');
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            const order = S.orders.find(candidate => candidate.id === id);
+            if (!order || order.status === 'CANCELADO') return toast('Pedido indisponível para edição.');
+            if (!canEditOrder(order)) return toast('Garçons só podem editar mesas em aberto; pedidos pagos exigem administrador, gerente ou caixa.');
+            if (order.paid && !caixaAberto()) return toast('Abra o caixa para alterar um pedido pago.');
+            if (order.paid && !recordedOrderPayments(order)) return toast('Não foi possível conferir o pagamento original deste pedido.');
+            editingOrder = { id, order: JSON.parse(JSON.stringify(order)), snapshot: JSON.stringify(order), cashId: order.paid ? S.caixa.id : null, previousService: $('o-svc').checked };
+            const totals = editedOrderTotals(order, order.items);
+            $('o-svc').checked = totals.svcEnabled && !totals.serviceRemoved;
+            cart = JSON.parse(JSON.stringify(order.items));
+            $('edit-order-context').textContent = `Editando pedido #${id}. A comanda será impressa novamente.`;
+            $('edit-order-banner').classList.remove('hidden');
+            $('order-entry-details').classList.add('hidden');
+            $('o-payment-row').classList.add('hidden');
+            $('o-mesa-payment-note').classList.add('hidden');
+            $('o-print-row').classList.add('hidden');
+            $('o-submit-label').textContent = 'SALVAR ALTERAÇÕES';
+            renderCart();
+            switchTab('novo-pedido');
+        }
+        function cancelOrderEdit() {
+            if (editingOrder) $('o-svc').checked = editingOrder.previousService;
+            editingOrder = null;
+            cart = [];
+            $('edit-order-banner').classList.add('hidden');
+            $('order-entry-details').classList.remove('hidden');
+            $('o-print-row').classList.remove('hidden');
+            onTypeChange();
+        }
+        async function saveOrderEdit() {
+            const draft = editingOrder;
+            if (!draft || !currentUser) return toast('Edição indisponível.');
+            if (!canEditOrder(draft.order)) return toast('Você não tem permissão para alterar este pedido.');
+            if (!cart.length) return toast('O pedido precisa ter ao menos um item. Para cancelá-lo, use a opção de cancelamento.');
+            if (cart.some(item => !Number.isInteger(Number(item.qty)) || Number(item.qty) < 1 || !Number.isFinite(Number(item.price)) || Number(item.price) < 0)) return toast('Confira as quantidades e os preços dos itens.');
+            const changes = orderItemChanges(draft.order.items, cart);
+            if (!changes.length) return toast('Nenhuma alteração foi feita no pedido.');
+            const totals = editedOrderTotals(draft.order, cart);
+            if (!Number.isFinite(totals.total) || totals.total < 0) return toast('O desconto não pode superar o novo total do pedido.');
+            let changeInfo = draft.order.deliveryCash;
+            if (changeInfo?.needsChange && draft.order.type === 'DELIVERY' && !draft.order.paid) {
+                let tender = String(changeInfo.tender);
+                if (Number(tender) < totals.total) {
+                    tender = prompt(`O novo total é ${money(totals.total)}. Informe o novo valor que o cliente pagará para calcular o troco:`, tender);
+                    if (tender === null) return;
+                    tender = tender.trim().replace(',', '.');
+                }
+                changeInfo = calculateDeliveryChange('yes', tender, totals.total);
+                if (changeInfo.error) return toast(changeInfo.error);
+            }
+            const deltaCents = Math.round(totals.total * 100) - Math.round(Number(draft.order.total) * 100);
+            let method = '';
+            if (draft.order.paid) {
+                if (!canEditPaidOrder()) return toast('Somente administrador, gerente ou caixa pode alterar pedidos pagos.');
+                if (!caixaAberto() || S.caixa.id !== draft.cashId) return toast('O caixa foi alterado. Cancele a edição e tente novamente.');
+                if (deltaCents) {
+                    const choice = prompt(`${deltaCents > 0 ? 'Receber' : 'Devolver manualmente'} ${money(Math.abs(deltaCents) / 100)}. Informe a forma:\n${PAYS.map((pay, index) => `${index + 1} - ${pay}`).join('\n')}`, '1');
+                    if (choice === null) return;
+                    method = PAYS[Number(choice.trim()) - 1];
+                    if (!method || !/^[1-4]$/.test(choice.trim())) return toast('Forma de pagamento inválida. Nenhuma alteração foi salva.');
+                }
+            }
+            const warning = draft.order.deliveryDriver ? '\nO pedido já foi expedido. Avise o entregador sobre a alteração.' : '';
+            const financial = deltaCents && draft.order.paid ? `\nConfirme que ${money(Math.abs(deltaCents) / 100)} foi ${deltaCents > 0 ? 'recebido' : 'devolvido manualmente'} por ${method}.` : '';
+            if (!confirm(`Salvar as alterações do pedido #${draft.id}?${financial}${warning}`)) return;
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            const updated = S.orders.find(order => order.id === draft.id);
+            if (!updated || JSON.stringify(updated) !== draft.snapshot || updated.status === 'CANCELADO'
+                || !canEditOrder(updated)
+                || (updated.paid && (!caixaAberto() || S.caixa.id !== draft.cashId || !recordedOrderPayments(updated)))) {
+                return toast('Pedido, pagamento ou caixa foi alterado. Cancele a edição e confira antes de tentar novamente.');
+            }
+            const timestamp = Date.now();
+            if (updated.paid && !recordEditedOrderPayment(updated, totals, deltaCents, method, timestamp)) return;
+            updated.items = JSON.parse(JSON.stringify(cart));
+            Object.assign(updated, totals);
+            if (changeInfo) updated.deliveryCash = changeInfo;
+            updated.itemHistory = updated.itemHistory || [];
+            updated.itemHistory.push({ at: timestamp, by: currentUser.name, changes });
+            const printOrder = { ...JSON.parse(JSON.stringify(updated)), orderEditPrint: true, editChanges: changes };
+            renderAll(false);
+            const saved = await save();
+            cancelOrderEdit();
+            if (!saved) return toast('Alteração salva neste dispositivo, mas não sincronizada nem impressa. Verifique a conexão.');
+            toast(`Pedido #${updated.id} atualizado. Preparando a impressão.`);
+            if (!await printOrderEdit(printOrder)) toast('Alteração salva, mas a impressão não foi confirmada. Confira o agente e a impressora neste computador.');
+        }
         async function createOrder() {
+            if (editingOrder) return saveOrderEdit();
             await syncSharedState();
             if (!cart.length) return toast('Adicione itens ao pedido');
             if (!currentUser) return toast('Faça login antes de lançar um pedido.');
@@ -3424,6 +3604,7 @@ R$ 130,00
                 })).filter(payment => payment.amount > 0);
                 if (adjustments) {
                     if (adjustments.removeService) {
+                        order.serviceRemoved = true;
                         order.removedService = Number(order.svc || 0);
                         order.svc = 0;
                     }
@@ -3478,11 +3659,64 @@ R$ 130,00
             const movements = [S.caixa, ...(S.caixaHistory || [])].flatMap(session => session?.movs || [])
                 .filter(movement => movement.type === 'Venda' && String(movement.orderId ?? (movement.desc || '').match(/Pedido Nº (\d+)/)?.[1]) === String(order.id));
             if (!movements.length || movements.some(movement => !Number.isFinite(Number(movement.v)) || (Number(movement.v) !== 0 && !PAYS.includes(movement.pay)))) return null;
+            const netPayments = order.paymentNetDetails || payments;
+            if (!Array.isArray(netPayments) || netPayments.some(payment => !PAYS.includes(payment.method) || !Number.isFinite(Number(payment.amount)))) {
+                if (!(totalCents === 0 && !order.paymentNetDetails)) return null;
+            }
             const expected = new Map(), recorded = new Map();
-            payments.forEach(payment => expected.set(payment.method, (expected.get(payment.method) || 0) + Math.round(Number(payment.amount) * 100)));
+            netPayments.forEach(payment => expected.set(payment.method, (expected.get(payment.method) || 0) + Math.round(Number(payment.amount) * 100)));
+            if ([...expected.values()].reduce((sum, amount) => sum + amount, 0) !== totalCents) return null;
             movements.forEach(movement => recorded.set(movement.pay || '', (recorded.get(movement.pay || '') || 0) + Math.round(Number(movement.v) * 100)));
             if ([...new Set([...expected.keys(), ...recorded.keys()])].some(method => (expected.get(method) || 0) !== (recorded.get(method) || 0))) return null;
             return payments.map(payment => ({ method: payment.method, amount: Math.round(Number(payment.amount) * 100) / 100 }));
+        }
+        function recordEditedOrderPayment(order, totals, deltaCents, method, timestamp) {
+            const payments = recordedOrderPayments(order);
+            if (!payments) {
+                toast('Não foi possível conferir o pagamento original deste pedido.');
+                return false;
+            }
+            const previousNet = order.paymentNetDetails || payments.filter(payment => payment.method);
+            const net = new Map();
+            previousNet.forEach(payment => net.set(payment.method, (net.get(payment.method) || 0) + Math.round(Number(payment.amount) * 100)));
+            const remaining = payments.filter(payment => payment.method).map(payment => ({ method: payment.method, amountCents: Math.round(payment.amount * 100) }));
+            if (deltaCents > 0) {
+                const entry = remaining.find(payment => payment.method === method);
+                if (entry) entry.amountCents += deltaCents;
+                else remaining.push({ method, amountCents: deltaCents });
+            } else if (deltaCents < 0) {
+                let refund = -deltaCents;
+                for (const payment of remaining) {
+                    const amount = Math.min(payment.amountCents, refund);
+                    payment.amountCents -= amount;
+                    refund -= amount;
+                }
+                if (refund) {
+                    toast('Não foi possível distribuir a devolução entre os pagamentos anteriores.');
+                    return false;
+                }
+            }
+            if (deltaCents) net.set(method, (net.get(method) || 0) + deltaCents);
+            const snapshot = financialOrderSnapshot(order);
+            (S.caixa.movs || []).forEach(movement => {
+                if (movement.type === 'Venda' && String(movement.orderId) === String(order.id) && !movement.orderSnapshot) {
+                    movement.orderSnapshot = snapshot;
+                }
+            });
+            S.caixa.movs.push({
+                t: timestamp, type: 'Venda', desc: `Alteração de itens do pedido Nº ${order.id}`,
+                pay: method, v: deltaCents / 100, orderId: order.id, orderType: order.type,
+                by: order.by || '', adjustment: 'edicao', orderSnapshot: snapshot, adjustedBy: currentUser.name,
+                productDelta: Math.round((totals.sub - Number(order.sub || 0)) * 100) / 100,
+                serviceDelta: Math.round((totals.svc - Number(order.svc || 0)) * 100) / 100
+            });
+            order.paymentHistory = order.paymentHistory || [];
+            order.paymentHistory.push({ action: 'edicao', at: timestamp, by: currentUser.name, cashId: S.caixa.id,
+                previous: payments, difference: deltaCents / 100, method });
+            order.paymentDetails = remaining.filter(payment => payment.amountCents > 0).map(payment => ({ method: payment.method, amount: payment.amountCents / 100 }));
+            order.paymentNetDetails = [...net].filter(([, amount]) => amount !== 0).map(([paymentMethod, amount]) => ({ method: paymentMethod, amount: amount / 100 }));
+            order.pay = order.paymentDetails.map(payment => payment.method).join(' + ');
+            return true;
         }
         function financialOrderSnapshot(order) {
             return JSON.parse(JSON.stringify({
@@ -3551,11 +3785,12 @@ R$ 130,00
                 return toast('Pedido ou caixa foi alterado. Confira e tente novamente.');
             }
             const timestamp = Date.now();
-            appendPaymentAdjustment(updated, previous, -1, 'correcao', timestamp);
+            appendPaymentAdjustment(updated, updated.paymentNetDetails || previous, -1, 'correcao', timestamp);
             appendPaymentAdjustment(updated, corrected, 1, 'correcao', timestamp);
             updated.paymentHistory = updated.paymentHistory || [];
             updated.paymentHistory.push({ action: 'correcao', at: timestamp, by: currentUser.name, cashId: S.caixa.id, previous, corrected, previousChange: updated.change || 0 });
             updated.paymentDetails = corrected;
+            delete updated.paymentNetDetails;
             updated.pay = corrected.map(payment => payment.method).join(' + ');
             updated.change = 0;
             closePaymentCorrection();
@@ -3600,20 +3835,21 @@ R$ 130,00
             if (!currentUser) return toast('Faça login antes de expedir o pedido.');
             if (!caixaAberto()) return toast('Abra o caixa antes de expedir entregas para registrar o acerto.');
             const driverId = $(`delivery-driver-${id}`).value;
-            const driver = (S.deliveryDrivers || []).find(candidate => candidate.id === driverId && candidate.active);
+            const driver = users.find(candidate => candidate.delivery_driver_id === driverId && candidate.role === 'ENTREGADOR' && candidate.active);
             if (!driver) return toast('Selecione um entregador ativo antes de expedir.');
             const snapshot = JSON.stringify(order);
             const cashId = S.caixa.id;
             if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            if (!await loadUsersFromSupabase()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
             const updated = S.orders.find(candidate => candidate.id === id);
-            const selectedDriver = (S.deliveryDrivers || []).find(candidate => candidate.id === driverId && candidate.active);
+            const selectedDriver = users.find(candidate => candidate.delivery_driver_id === driverId && candidate.role === 'ENTREGADOR' && candidate.active);
             if (!updated || JSON.stringify(updated) !== snapshot || !selectedDriver || !caixaAberto() || S.caixa.id !== cashId) {
                 return toast('Pedido, entregador ou caixa foi alterado. Confira e tente novamente.');
             }
             const fee = Number(updated.taxa || 0);
             if (!Number.isFinite(fee) || fee < 0) return toast('A taxa de entrega do pedido é inválida.');
-            const dispatch = { orderId: updated.id, driverId: selectedDriver.id, driverName: selectedDriver.name, fee, at: Date.now() };
-            updated.deliveryDriver = { id: selectedDriver.id, name: selectedDriver.name, cashId, at: dispatch.at };
+            const dispatch = { orderId: updated.id, driverId: selectedDriver.delivery_driver_id, driverName: selectedDriver.name, fee, at: Date.now() };
+            updated.deliveryDriver = { id: selectedDriver.delivery_driver_id, name: selectedDriver.name, cashId, at: dispatch.at };
             updated.status = 'PRONTO';
             updated.readyAt = dispatch.at;
             S.caixa.deliveryDispatches = S.caixa.deliveryDispatches || [];
@@ -3631,7 +3867,6 @@ R$ 130,00
         function renderAll(persist = true) {
             renderOrdersList();
             renderKDS();
-            renderDeliveryDrivers();
             renderMesasGrid();
             renderCaixaLedger();
             renderCaixaHistory();
@@ -3662,7 +3897,8 @@ R$ 130,00
                         </div>
                         <div class="border-t border-dark-border pt-2">${items}</div>
                         ${(o.removedItems || []).length ? `<div class="border-t border-dark-border pt-2 text-red-300"><div class="font-bold">Itens removidos da mesa</div>${o.removedItems.map(entry => `<div>${entry.item.qty}x ${esc(entry.item.name)} • ${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')}</div>`).join('')}</div>` : ''}
-                        ${(o.paymentHistory || []).length ? `<div class="border-t border-dark-border pt-2 text-gray-400"><div class="font-bold text-white">Alterações financeiras</div>${o.paymentHistory.map(entry => `<div>${entry.action === 'cancelamento' ? 'Cancelamento e estorno' : 'Correção de pagamento'} • ${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')} • caixa ${esc(entry.cashId)}<div class="pl-2">Anterior: ${(entry.previous || []).map(payment => `${esc(payment.method || 'Sem pagamento')} ${money(payment.amount)}`).join(' + ')}${entry.corrected ? ` • Corrigido: ${entry.corrected.map(payment => `${esc(payment.method)} ${money(payment.amount)}`).join(' + ')}` : ''}</div></div>`).join('')}</div>` : ''}
+                        ${(o.itemHistory || []).length ? `<div class="border-t border-dark-border pt-2 text-gray-400"><div class="font-bold text-white">Alterações dos itens</div>${o.itemHistory.map(entry => `<div>${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')}${entry.changes.map(change => `<div class="pl-2">${change.action === 'adicionado' ? 'Adicionado' : 'Removido'}: ${change.item.qty}x ${esc(change.item.name)}</div>`).join('')}</div>`).join('')}</div>` : ''}
+                        ${(o.paymentHistory || []).length ? `<div class="border-t border-dark-border pt-2 text-gray-400"><div class="font-bold text-white">Alterações financeiras</div>${o.paymentHistory.map(entry => `<div>${entry.action === 'cancelamento' ? 'Cancelamento e estorno' : entry.action === 'edicao' ? 'Alteração de itens' : 'Correção de pagamento'} • ${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')} • caixa ${esc(entry.cashId)}<div class="pl-2">Anterior: ${(entry.previous || []).map(payment => `${esc(payment.method || 'Sem pagamento')} ${money(payment.amount)}`).join(' + ')}${entry.corrected ? ` • Corrigido: ${entry.corrected.map(payment => `${esc(payment.method)} ${money(payment.amount)}`).join(' + ')}` : ''}${entry.action === 'edicao' && entry.difference ? ` • ${entry.difference > 0 ? 'Recebido' : 'Devolvido'}: ${money(Math.abs(entry.difference))} (${esc(entry.method)})` : ''}</div></div>`).join('')}</div>` : ''}
                         <div class="ml-auto max-w-xs space-y-1 border-t border-dark-border pt-2 text-gray-400">
                             <div class="flex justify-between"><span>Subtotal</span><span>${money(o.sub ?? (o.items || []).reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0))}</span></div>
                             ${o.taxa ? `<div class="flex justify-between"><span>Taxa de entrega</span><span>${money(o.taxa)}</span></div>` : ''}
@@ -3674,6 +3910,7 @@ R$ 130,00
                             ${o.deliveryCash ? o.deliveryCash.needsChange ? `<div class="flex justify-between"><span>Valor previsto do cliente</span><span>${money(o.deliveryCash.tender)}</span></div><div class="flex justify-between"><span>Troco previsto</span><span>${money(o.deliveryCash.change)}</span></div>` : '<div>Cliente informou que não precisa de troco.</div>' : ''}
                             ${o.paid && o.change ? `<div class="flex justify-between"><span>Troco</span><span>${money(o.change)}</span></div>` : ''}
                         </div>
+                        ${live && canEditOrder(o) ? `<div class="flex justify-end border-t border-dark-border pt-3"><button type="button" onclick="beginOrderEdit(${o.id})" class="rounded-lg border border-gold-500 px-3 py-2 text-xs text-gold-400">Editar itens do pedido</button></div>` : ''}
                         ${isOrderOpen(o) ? `<div class="flex justify-end border-t border-dark-border pt-3"><button type="button" onclick="receive(${o.id})" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-600">${o.type === 'MESA' ? 'Fechar conta da mesa' : 'Fechar conta / Receber'}</button></div>` : ''}
                         ${o.paid && o.status !== 'CANCELADO' && isAdmin() ? `<div class="flex flex-wrap justify-end gap-2 border-t border-dark-border pt-3"><button type="button" onclick="openPaymentCorrection(${o.id})" class="rounded-lg border border-gold-500 px-3 py-2 text-xs text-gold-400">Corrigir pagamento</button><button type="button" onclick="cancelOrder(${o.id})" class="rounded-lg border border-red-500 px-3 py-2 text-xs text-red-400">Cancelar pedido pago</button></div>` : ''}
                     </div>
@@ -3733,7 +3970,7 @@ R$ 130,00
                 .filter(element => element.tagName === 'SELECT').map(element => [element.id, element.value]));
             $('kds-count').textContent = p.length + (p.length === 1 ? ' Pedido Pendente' : ' Pedidos Pendentes');
             $('kds-cards-container').innerHTML = p.map(o => { const min = orderAgeMinutes(o);
-                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div>${o.type === 'DELIVERY' ? `<label class="block text-xs text-gray-300">Entregador<select id="delivery-driver-${o.id}" class="mt-1 w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200"><option value="">Selecione o entregador</option>${(S.deliveryDrivers || []).filter(driver => driver.active).map(driver => `<option value="${esc(driver.id)}">${esc(driver.name)}</option>`).join('')}</select></label>` : ''}<button onclick="kdsDone(${o.id})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button>${isAdmin() || (!o.paid && (o.type === 'DELIVERY' || o.serviceType === 'RETIRADA')) ? `<button type="button" onclick="cancelOrder(${o.id})" class="w-full border border-red-500/50 text-red-400 hover:bg-red-500/10 font-bold py-2 rounded text-xs">CANCELAR PEDIDO</button>` : ''}</div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
+                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div>${o.type === 'DELIVERY' ? `<label class="block text-xs text-gray-300">Entregador<select id="delivery-driver-${o.id}" class="mt-1 w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200"><option value="">Selecione o entregador</option>${users.filter(driver => driver.role === 'ENTREGADOR' && driver.active && driver.delivery_driver_id).map(driver => `<option value="${esc(driver.delivery_driver_id)}">${esc(driver.name)}</option>`).join('')}</select></label>` : ''}<button onclick="kdsDone(${o.id})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button>${isAdmin() || (!o.paid && (o.type === 'DELIVERY' || o.serviceType === 'RETIRADA')) ? `<button type="button" onclick="cancelOrder(${o.id})" class="w-full border border-red-500/50 text-red-400 hover:bg-red-500/10 font-bold py-2 rounded text-xs">CANCELAR PEDIDO</button>` : ''}</div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
             selections.forEach((value, id) => {
                 const select = $(id);
                 if (select && Array.from(select.options).some(option => option.value === value)) select.value = value;
@@ -3825,6 +4062,7 @@ R$ 130,00
                     ${o.items.map((x, i) => `<div class="text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-gray-200">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${(x.det || []).map(d => `<div class="pl-2 text-gray-400">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-3 mt-1">${x.qty > 1 ? `<button type="button" onclick="removerItemMesa(${o.id}, ${i}, false)" class="text-amber-400 hover:text-amber-300" aria-label="Reduzir uma unidade de ${esc(x.name)} do pedido ${o.id}">− 1 unidade</button>` : ''}<button type="button" onclick="removerItemMesa(${o.id}, ${i}, true)" class="text-red-400 hover:text-red-300" aria-label="Remover ${esc(x.name)} do pedido ${o.id}">Remover item</button></div></div>`).join('')}
                     ${(o.taxa || o.svc) ? `<div class="space-y-1 border-t border-dark-border pt-2 text-xs">${o.taxa ? `<div class="flex justify-between text-gray-400"><span>Taxa de entrega</span><span>${money(o.taxa)}</span></div>` : ''}${o.svc ? `<div class="flex justify-between text-gray-400"><span>Serviço</span><span>${money(o.svc)}</span></div>` : ''}</div>` : ''}
                     <div class="flex justify-between text-xs font-bold text-white"><span>Total do pedido</span><span>${money(o.total)}</span></div>
+                    ${canEditOrder(o) ? `<button type="button" onclick="beginOrderEdit(${o.id})" class="text-gold-400 text-xs">Editar itens deste pedido</button>` : ''}
                 </div>`;
             }).join('');
 
@@ -3842,19 +4080,26 @@ R$ 130,00
             }
             const snapshot = JSON.stringify(order);
             const quantity = removeAll ? item.qty : 1;
-            if (!confirm(`Remover ${quantity}x ${item.name} do pedido #${orderId}? Se necessário, avise a cozinha: a comanda impressa não será alterada.`)) return;
+            if (!confirm(`Remover ${quantity}x ${item.name} do pedido #${orderId}? Uma comanda de alteração será impressa.`)) return;
             if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar a mesa. Verifique a conexão e tente novamente.');
             const updatedOrder = S.orders.find(candidate => candidate.id === orderId);
             if (!updatedOrder || JSON.stringify(updatedOrder) !== snapshot || !isOrderOpen(updatedOrder) || Number(updatedOrder.mesa) !== selectedMesa) {
                 return toast('O pedido foi alterado em outro dispositivo. Confira a mesa e tente novamente.');
             }
             const updatedItem = updatedOrder.items[itemIndex];
+            const changes = [{ action: 'removido', item: { ...updatedItem, qty: quantity } }];
+            const timestamp = Date.now();
+            updatedOrder.itemHistory = updatedOrder.itemHistory || [];
+            updatedOrder.itemHistory.push({ at: timestamp, by: currentUser.name, changes });
             if (updatedOrder.items.length === 1 && quantity === updatedItem.qty) {
                 updatedOrder.status = 'CANCELADO';
                 renderAll(false);
                 const saved = await save();
                 if (qzSettings.options.printCancellation) printThermal('cancel', orderId);
-                if (saved) toast('Último item removido; pedido cancelado. Avise a cozinha se necessário.');
+                if (saved) {
+                    if (!await printOrderEdit({ ...updatedOrder, items: [], orderEditPrint: true, editChanges: changes })) toast('Pedido cancelado, mas a impressão da alteração não foi confirmada. Confira a impressora neste computador.');
+                    else toast('Último item removido; pedido cancelado e alteração impressa.');
+                }
                 return;
             }
             const oldSubtotal = Number(updatedOrder.sub);
@@ -3872,7 +4117,10 @@ R$ 130,00
             updatedOrder.svc = serviceEnabled ? +(updatedOrder.sub * servicePercent / 100).toFixed(2) : 0;
             updatedOrder.total = +(updatedOrder.sub + Number(updatedOrder.taxa || 0) + updatedOrder.svc).toFixed(2);
             renderAll(false);
-            if (await save()) toast('Item removido da mesa. Avise a cozinha se necessário.');
+            if (await save()) {
+                if (!await printOrderEdit({ ...updatedOrder, orderEditPrint: true, editChanges: changes })) toast('Item removido, mas a impressão da alteração não foi confirmada. Confira a impressora neste computador.');
+                else toast('Item removido e alteração impressa.');
+            }
         }
         function adicionarItensMesa(n) {
             $('o-type').value = 'MESA';
@@ -3929,7 +4177,10 @@ R$ 130,00
                 category.total += amount;
                 if (category.byPayment[pay] !== undefined) category.byPayment[pay] += amount;
                 const orderKey = `${orderId}:${m.adjustment === 'cancelamento' ? 'cancelamento' : 'venda'}`;
-                if (m.adjustment !== 'correcao' && !countedOrders.has(orderKey)) {
+                if (m.adjustment === 'edicao') {
+                    category.products += Number(m.productDelta || 0);
+                    category.serviceFee += Number(m.serviceDelta || 0);
+                } else if (m.adjustment !== 'correcao' && !countedOrders.has(orderKey)) {
                     countedOrders.add(orderKey);
                     const sign = m.adjustment === 'cancelamento' ? -1 : 1;
                     category.products += sign * products;
@@ -4233,9 +4484,11 @@ R$ 130,00
                 const itemName = `${qzSettings.options.showItemNumber ? `${index + 1}. ` : ''}${Number(item.qty) || 0}x ${esc(item.name || '')}`;
                 return `<div class="${production && qzSettings.options.largeProductionFont ? 'tk-item tk-item-prod' : 'tk-item'}">${itemName}</div>${det(item, index)}`;
             };
+            const changeMarkup = o.orderEditPrint ? `<div class="tk-c tk-b">ALTERAÇÕES DO PEDIDO</div>${(o.editChanges || []).map((change, index) =>
+                `<div class="tk-b">${change.action === 'adicionado' ? 'ADICIONADO' : 'REMOVIDO'}</div>${renderItem(change.item, index, type === 'kitchen')}`).join(itemSeparator)}<div class="tk-hr2"></div><div class="tk-c tk-b">PEDIDO ATUALIZADO</div><div class="tk-hr"></div>` : '';
             let h;
             if (type === 'kitchen') {
-                h = top('*** COZINHA ***') + items.map((item, index) => renderItem({ ...item, name: String(item.name || '').toUpperCase() }, index, true)).join(itemSeparator)
+                h = top(o.orderEditPrint ? '*** ALTERAÇÃO - COZINHA ***' : '*** COZINHA ***') + changeMarkup + items.map((item, index) => renderItem({ ...item, name: String(item.name || '').toUpperCase() }, index, true)).join(itemSeparator)
                   + `<div class="tk-hr2"></div><div class="tk-c tk-sm">Total de itens: ${items.reduce((a, x) => a + (Number(x.qty) || 0), 0)}</div>`
                   + (qzSettings.kitchenMessage ? `<div class="tk-hr"></div><div class="tk-c tk-sm">${messageMarkup(qzSettings.kitchenMessage)}</div>` : '');
             } else {
@@ -4269,7 +4522,7 @@ R$ 130,00
                         ? `<div class="tk-row tk-b"><span>Cliente paga (previsto)</span><span>${money(o.deliveryCash.tender)}</span></div><div class="tk-row tk-b"><span>Troco previsto</span><span>${money(o.deliveryCash.change)}</span></div>`
                         : '<div class="tk-c tk-b">Cliente não precisa de troco</div>'
                     : '';
-                h = top(type === 'cancel' ? 'COMPROVANTE DE CANCELAMENTO' : o.accountPreview ? 'PRÉ-CONTA DA MESA' : 'COMANDA GERAL') + cli
+                h = top(type === 'cancel' ? 'COMPROVANTE DE CANCELAMENTO' : o.accountPreview ? 'PRÉ-CONTA DA MESA' : o.orderEditPrint ? 'ALTERAÇÃO DA COMANDA' : 'COMANDA GERAL') + cli + changeMarkup
                   + '<div class="tk-c tk-b">ITENS DA COMANDA</div><div class="tk-hr"></div>'
                   + itemMarkup
                   + '<div class="tk-hr2"></div><div class="tk-b">RESUMO DA CONTA</div>'

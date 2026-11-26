@@ -195,6 +195,7 @@ test('administrator actions appear on paid order details, but not for other role
         $: id => elements[id] || (elements[id] = { classList: { toggle() {} }, innerHTML: '' }),
         stLabel: () => ['Concluído', 'emerald'],
         isOrderOpen: order => !order.paid && order.status !== 'CANCELADO',
+        canEditOrder: order => env.context.currentUser.role !== 'GARCOM' || (!order.paid && order.type === 'MESA'),
         canClearOrderHistory: () => false,
         where: () => 'Delivery',
         lucide: { createIcons() {} }

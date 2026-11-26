@@ -38,7 +38,7 @@ test('change preview updates as the order total changes and hides for other paym
     });
     let subtotal = 50;
     const context = {
-        $: id => fields[id], cartSub: () => subtotal, cartTaxa: () => 6, money: String
+        $: id => fields[id], cartSub: () => subtotal, cartTaxa: () => 6, money: String, editingOrder: null
     };
     load('        function calculateDeliveryChange(', '        function renderDeliveryChange(', 'calculateDeliveryChange', context);
     const render = load('        function renderDeliveryChange(', '        function renderCart(', 'renderDeliveryChange', context);
@@ -65,7 +65,7 @@ test('cash delivery saves change information, requests printing and remains unpa
     const context = {
         S: { orders: [], seq: 1, caixa: { movs: [] }, menu: { svc: 10 } },
         cart: [{ name: 'Pizza', qty: 1, price: 50 }],
-        currentUser: { id: 1, name: 'Atendente' }, cliLoaded: false,
+        currentUser: { id: 1, name: 'Atendente' }, cliLoaded: false, editingOrder: null,
         $: id => fields[id] || (fields[id] = { value: '', classList: { add() {} } }),
         syncSharedState: async () => true, caixaAberto: () => false,
         formatBrazilPhone: String, cartTaxa: () => 6, cartSub: () => 50, cartSvc: () => 0,

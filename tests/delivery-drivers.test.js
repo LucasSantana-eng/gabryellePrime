@@ -15,15 +15,17 @@ function load(start, end, name, context) {
 
 function dispatchContext(overrides = {}) {
     const order = { id: 21, type: 'DELIVERY', status: 'PENDENTE', paid: false, taxa: 7 };
-    const driver = { id: 'driver-1', name: 'Ana', active: true };
+    const driver = { id: 2, delivery_driver_id: 'driver-1', role: 'ENTREGADOR', name: 'Ana', active: true, pin: null };
     const messages = [];
     const context = {
-        S: { orders: [order], caixa: { id: 1, status: 'ABERTO', movs: [] }, deliveryDrivers: [driver] },
+        S: { orders: [order], caixa: { id: 1, status: 'ABERTO', movs: [] } },
+        users: [driver],
         currentUser: { name: 'Caixa' },
         supabaseClient: null,
         caixaAberto: () => context.S.caixa.status === 'ABERTO',
         $: () => ({ value: 'driver-1' }),
         renderAll() {},
+        loadUsersFromSupabase: async () => true,
         save: async () => true,
         toast: message => messages.push(message),
         money: value => String(value),
@@ -43,7 +45,7 @@ test('six-real delivery fee is selectable and restored from a customer record', 
         formatBrazilPhone: value => value,
         esc: String,
         renderCart() {},
-        cliLoaded: false
+        cliLoaded: false, editingOrder: null
     };
     const selectCustomer = load('        function selCli(', '        function renderClientes(', 'selCli', context);
     selectCustomer(1);
@@ -175,7 +177,7 @@ test('new delivery form accepts a payment preference with the cash register clos
         S: { orders: [], seq: 1, caixa: { movs: [] }, menu: { svc: 10 } },
         cart: [{ name: 'Pizza', qty: 1, price: 20 }],
         currentUser: { id: 1, name: 'Atendente' },
-        cliLoaded: false,
+        cliLoaded: false, editingOrder: null,
         $: id => fields[id] || (fields[id] = { value: '', classList: { add() {} } }),
         syncSharedState: async () => true,
         caixaAberto: () => false,
@@ -269,24 +271,163 @@ test('closing a cash session keeps paid delivery orders awaiting dispatch and fr
     assert.equal(env.context.S.caixaHistory[0].deliveryDispatches.length, 1);
 });
 
-test('driver registration rejects duplicate names and preserves inactive history', async () => {
+test('employee form saves drivers in usuarios without a PIN and rejects duplicates', async () => {
+    const fields = {
+        'edit-user-id': { value: '' },
+        'modal-user-name': { value: '  ana  ' },
+        'modal-user-role': { value: 'ENTREGADOR' },
+        'modal-user-pin': { value: '' }
+    };
+    const messages = [];
+    const inserted = [];
+    const context = {
+        users: [
+            { id: 1, role: 'ADMIN', active: true },
+            { id: 2, role: 'ENTREGADOR', name: 'Ana', active: true, delivery_driver_id: 'driver-1' }
+        ],
+        currentUser: { id: 1, role: 'ADMIN' },
+        isAdmin: () => true,
+        pinLengthForRole: role => role === 'GARCOM' ? 4 : 8,
+        document: { getElementById: id => fields[id] },
+        window: { crypto: { randomUUID: () => 'driver-2' } },
+        supabaseClient: {
+            from: table => {
+                assert.equal(table, 'usuarios');
+                return { insert: records => ({ select: () => ({ single: async () => {
+                    inserted.push(records[0]);
+                    return { data: records[0], error: null };
+                } }) }) };
+            }
+        },
+        loadUsersFromSupabase: async () => true,
+        toast: message => messages.push(message),
+        alert: message => messages.push(message),
+        setSupabaseStatus() {},
+        closeUserModal() {},
+        renderUsersTable() {},
+        renderKDS() {}
+    };
+    const saveUser = load('        async function saveUser()', '        async function deleteUser(', 'saveUser', context);
+    await saveUser();
+    assert.equal(inserted.length, 0);
+    assert.match(messages.pop(), /Já existe/);
+    fields['modal-user-name'].value = 'Bia';
+    await saveUser();
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0].role, 'ENTREGADOR');
+    assert.equal(inserted[0].pin, null);
+    assert.equal(inserted[0].delivery_driver_id, 'driver-2');
+    assert.equal(inserted[0].active, true);
+    fields['modal-user-role'].value = 'GARCOM';
+    await saveUser();
+    assert.equal(inserted.length, 1);
+    assert.match(messages.pop(), /PIN válido/);
+});
+
+test('delivery driver cannot log in even if a PIN is present', () => {
+    let loggedIn = false;
+    const fields = {
+        'login-user-select': { value: '2' },
+        'pin-input': { value: '1234' }
+    };
+    const context = {
+        users: [{ id: 2, role: 'ENTREGADOR', active: true, pin: '1234' }],
+        currentUser: null,
+        document: { getElementById: id => fields[id] },
+        updateRolePermissions: () => { loggedIn = true; },
+        alert() {},
+        clearPin() {}
+    };
+    const submitLogin = load('        function submitLogin()', '        function toggleFullscreen()', 'submitLogin', context);
+    submitLogin();
+    assert.equal(loggedIn, false);
+    assert.equal(context.currentUser, null);
+});
+
+test('employee form hides the PIN for drivers and requires it for other roles', () => {
+    let hidden = false;
+    const fields = {
+        'modal-user-role': { value: 'ENTREGADOR' },
+        'modal-user-pin': { value: '' },
+        'modal-user-pin-box': { classList: { toggle: (name, value) => { hidden = value; } } },
+        'modal-user-pin-label': {}
+    };
+    const context = {
+        document: { getElementById: id => fields[id] },
+        pinLengthForRole: role => role === 'GARCOM' ? 4 : 8
+    };
+    const update = load('        function updateUserPinRequirements()', '        function clearPin()', 'updateUserPinRequirements', context);
+    update();
+    assert.equal(hidden, true);
+    fields['modal-user-role'].value = 'GARCOM';
+    update();
+    assert.equal(hidden, false);
+    assert.equal(fields['modal-user-pin'].pattern, '[0-9]{4}');
+});
+
+test('driver appears in the employee list but not in login choices', () => {
+    const table = {};
+    const select = { value: '1', options: [{ value: '1' }] };
+    const context = {
+        users: [
+            { id: 1, name: 'Caixa', role: 'CAIXA', active: true },
+            { id: 2, name: 'Ana', role: 'ENTREGADOR', active: false, delivery_driver_id: 'driver-1' },
+            { id: 3, name: 'Bia', role: 'ENTREGADOR', active: true, delivery_driver_id: 'driver-2' }
+        ],
+        currentUser: null,
+        document: { getElementById: id => id === 'users-table-body' ? table : select },
+        isAdmin: () => true,
+        esc: String,
+        updateLoginPinRequirements() {}
+    };
+    load('        function populateUserSelect()', '        function updateLoginPinRequirements()', 'populateUserSelect', context);
+    const render = load('        function renderUsersTable()', '        function openUserModalForAdd()', 'renderUsersTable', context);
+    render();
+    assert.match(table.innerHTML, /Ana/);
+    assert.match(table.innerHTML, /Reativar/);
+    assert.match(table.innerHTML, /Bia/);
+    assert.match(table.innerHTML, /Sem login/);
+    assert.match(select.innerHTML, /Caixa/);
+    assert.doesNotMatch(select.innerHTML, /Ana|Bia/);
+});
+
+test('inactivating a driver persists the change in usuarios', async () => {
     const env = dispatchContext();
-    const input = { value: '  ana  ' };
+    let updated;
     Object.assign(env.context, {
         canManagePromotions: () => true,
-        $: () => input,
-        window: { crypto: { randomUUID: () => 'driver-2' } },
-        renderDeliveryDrivers() {},
-        renderKDS() {}
+        renderUsersTable() {},
+        renderKDS() {},
+        supabaseClient: {
+            from: table => {
+                assert.equal(table, 'usuarios');
+                return { update: data => {
+                    updated = data;
+                    const query = {
+                        eq: () => query,
+                        select: () => query,
+                        maybeSingle: async () => ({ data: { ...env.driver, ...data }, error: null })
+                    };
+                    return query;
+                } };
+            }
+        }
     });
-    const add = load('        async function addDeliveryDriver(', '        async function toggleDeliveryDriver(', 'addDeliveryDriver', env.context);
-    await add();
-    assert.equal(env.context.S.deliveryDrivers.length, 1);
-    input.value = 'Bia';
-    await add();
-    assert.equal(env.context.S.deliveryDrivers[1].name, 'Bia');
     const toggle = load('        async function toggleDeliveryDriver(', '        function renderUsersTable(', 'toggleDeliveryDriver', env.context);
-    await toggle(0);
-    assert.equal(env.driver.active, false);
-    assert.equal(env.context.S.deliveryDrivers.length, 2);
+    await toggle(2);
+    assert.equal(updated.active, false);
+    assert.equal(env.context.users[0].active, false);
+    assert.equal(env.context.users[0].delivery_driver_id, 'driver-1');
+});
+
+test('dispatch refuses a driver who became inactive during refresh', async () => {
+    const env = dispatchContext();
+    env.context.loadUsersFromSupabase = async () => {
+        env.driver.active = false;
+        return true;
+    };
+    await env.dispatch(21);
+    assert.equal(env.order.status, 'PENDENTE');
+    assert.equal(env.context.S.caixa.deliveryDispatches, undefined);
+    assert.match(env.messages.join(' '), /alterado/);
 });
