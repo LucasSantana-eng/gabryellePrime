@@ -375,7 +375,24 @@ test('table preview without a connected printer is reported instead of pretendin
     assert.match(messages[0], /não impressa/);
 });
 
-test('table number is prominent on production and preview receipts without changing delivery headers', async () => {
+test('printed header keeps the restaurant name and details without a logo', async () => {
+    const thermalBrandMarkup = extractFunction(
+        '        async function thermalBrandMarkup(',
+        '        async function printCaixa(',
+        'thermalBrandMarkup',
+        {
+            qzSettings: { headerName: 'Gabryelle', headerSubtitle: 'Pizzaria', headerContact: 'Contato' },
+            esc: value => String(value)
+        }
+    );
+    const markup = await thermalBrandMarkup();
+    assert.match(markup, /Gabryelle/);
+    assert.match(markup, /Pizzaria/);
+    assert.match(markup, /Contato/);
+    assert.doesNotMatch(markup, /<img\b/);
+});
+
+test('table and delivery identifiers use the restaurant name size on receipts', async () => {
     const context = {
         thermalBrandMarkup: async () => '',
         where: order => order.type === 'DELIVERY' ? 'Delivery' : `Mesa ${order.mesa}`,
@@ -411,9 +428,16 @@ test('table number is prominent on production and preview receipts without chang
         assert.match(markup, /<div class="tk-c tk-table-number">MESA: 12<\/div>/);
         assert.match(markup, /PEDIDO: #8/);
     }
-    const delivery = await thermalMarkup('caixa', { ...tableOrder, type: 'DELIVERY' });
-    assert.doesNotMatch(delivery, /tk-table-number/);
-    assert.match(delivery, /<span>DELIVERY<\/span>/);
+    assert.match(html, /\.tk-brand,\s*\.tk-table-number,\s*\.tk-order-number\s*\{[^}]*font-size:\s*16px/);
+    for (const type of ['kitchen', 'caixa', 'cancel']) {
+        const delivery = await thermalMarkup(type, { ...tableOrder, type: 'DELIVERY' });
+        assert.match(delivery, /<div class="tk-c tk-order-number">PEDIDO: #8<\/div>/);
+        assert.equal((delivery.match(/PEDIDO: #8/g) || []).length, 1);
+        assert.match(delivery, /<span>DELIVERY<\/span>/);
+    }
+    const pickup = await thermalMarkup('caixa', { ...tableOrder, type: 'BALCAO', serviceType: 'RETIRADA', payPref: 'PIX' });
+    assert.match(pickup, /Pagar na retirada • PIX/);
+    assert.match(pickup, /<span>PEDIDO: #8<\/span>/);
     const adjusted = await thermalMarkup('caixa', {
         ...tableOrder, accountPreview: true, removedService: 3, discount: 5, total: 25
     });
@@ -470,7 +494,7 @@ test('closing a table persists adjustments and payment allocations including a f
     extractFunction('        function calculateTableAdjustments(', '        function createMesaBill(', 'calculateTableAdjustments', context);
     extractFunction('        function calculatePaymentAmounts(', '        function readPaymentDraft(', 'calculatePaymentAmounts', context);
     extractFunction('        function readPaymentDraft(', '        function updateTablePaymentAdjustments(', 'readPaymentDraft', context);
-    const confirm = extractFunction('        function confirmOrderPayment(', '        function cancelOrder(', 'confirmOrderPayment', context);
+    const confirm = extractFunction('        function confirmOrderPayment(', '        async function cancelOrder(', 'confirmOrderPayment', context);
     confirm();
     assert.equal(orders[0].total, 0);
     assert.equal(orders[0].discount, 50);
@@ -509,7 +533,7 @@ test('a table can be fully discounted and closed without a payment', () => {
     extractFunction('        function calculateTableAdjustments(', '        function createMesaBill(', 'calculateTableAdjustments', context);
     extractFunction('        function calculatePaymentAmounts(', '        function readPaymentDraft(', 'calculatePaymentAmounts', context);
     extractFunction('        function readPaymentDraft(', '        function updateTablePaymentAdjustments(', 'readPaymentDraft', context);
-    const confirm = extractFunction('        function confirmOrderPayment(', '        function cancelOrder(', 'confirmOrderPayment', context);
+    const confirm = extractFunction('        function confirmOrderPayment(', '        async function cancelOrder(', 'confirmOrderPayment', context);
     confirm();
     assert.equal(orders[0].paid, true);
     assert.equal(orders[0].total, 0);
@@ -656,6 +680,7 @@ test('login accepts the saved PIN length so existing accounts can migrate', () =
         updateRolePermissions() {},
         renderUsersTable() {},
         renderOrdersList() {},
+        renderKDS() {},
         document: {
             getElementById(id) {
                 if (id === 'login-user-select') return { value: '1' };

@@ -49,10 +49,10 @@
     
     <style>
         .tk-c { text-align: center; } .tk-b { font-weight: 700; } .tk-sm { font-size: 10px; color: #000; -webkit-text-fill-color: #000; }
-        .tk-logo { display: block; width: 38mm; max-width: 100%; height: auto; margin: 0 auto 2mm; }
-        .tk-brand { color: #000; -webkit-text-fill-color: #000; font-size: 16px; font-weight: 900; letter-spacing: .3px; }
+        .tk-brand, .tk-table-number, .tk-order-number { font-size: 16px; font-weight: 900; }
+        .tk-brand { color: #000; -webkit-text-fill-color: #000; letter-spacing: .3px; }
         .tk-num { font-size: 34px; font-weight: 900; line-height: 1.1; }
-        .tk-table-number { font-size: 22px; font-weight: 900; line-height: 1.1; }
+        .tk-table-number, .tk-order-number { line-height: 1.1; }
         .tk-hr { border-top: 1px dashed #000; margin: 5px 0; } .tk-hr2 { border-top: 2px solid #000; margin: 5px 0; }
         .tk-row { display: flex; justify-content: space-between; gap: 6px; }
         .tk-meta { font-size: 12px; font-weight: 700; }
@@ -383,6 +383,11 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-3">
+                    <div><h3 class="font-bold text-sm text-white">Entregadores</h3><p class="text-xs text-gray-400 mt-1">Cadastre os nomes para selecionar na expedição. Não é necessário PIN.</p></div>
+                    <div class="flex gap-2"><input id="delivery-driver-name" maxlength="80" placeholder="Nome do entregador" aria-label="Nome do entregador" class="flex-1 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><button type="button" onclick="addDeliveryDriver()" class="bg-gold-500 text-black text-xs font-bold px-3 py-2 rounded-lg">Cadastrar</button></div>
+                    <div id="delivery-drivers-list" class="space-y-2"></div>
+                </div>
             </section>
 
             <!-- MÓDULO 3: NOVO PEDIDO (CARDÁPIO + CARRINHO) -->
@@ -408,7 +413,8 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <input id="o-bairro" placeholder="Bairro" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
                                 <select id="o-taxa" onchange="renderCart()" aria-label="Taxa de entrega" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
-                                    <option value="7">Taxa entrega: R$ 7,00</option>
+                                    <option value="6">Taxa entrega: R$ 6,00</option>
+                                    <option value="7" selected>Taxa entrega: R$ 7,00</option>
                                     <option value="8">Taxa entrega: R$ 8,00</option>
                                     <option value="9">Taxa entrega: R$ 9,00</option>
                                     <option value="10">Taxa entrega: R$ 10,00</option>
@@ -422,7 +428,19 @@
                         <div id="cart-svc-row" class="hidden border-t border-dark-border pt-2"><div class="flex justify-between items-center text-xs text-gray-300"><label class="flex items-center gap-2"><input id="o-svc" type="checkbox" checked onchange="renderCart()"> Taxa de serviço (<span id="svc-pct"></span>%)</label><span id="cart-svc"></span></div></div>
                         <div class="flex justify-between font-bold text-sm text-gold-400 border-t border-dark-border pt-2"><span>TOTAL</span><span id="cart-total">R$ 0,00</span></div>
                         <div id="o-payment-row">
-                            <select id="o-pay" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500"></select>
+                            <select id="o-pay" onchange="renderDeliveryChange()" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500"></select>
+                            <p id="o-payment-note" class="mt-1 text-[11px] text-gray-400"></p>
+                            <div id="o-change-box" class="hidden mt-2 space-y-2 text-xs">
+                                <label for="o-change-needed" class="block text-gray-300">O cliente precisa de troco?</label>
+                                <select id="o-change-needed" onchange="renderDeliveryChange()" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200">
+                                    <option value="">Selecione</option><option value="yes">Sim</option><option value="no">Não</option>
+                                </select>
+                                <div id="o-change-amount-box" class="hidden space-y-1">
+                                    <label for="o-change-tender" class="block text-gray-300">Valor que o cliente vai pagar (R$)</label>
+                                    <input id="o-change-tender" type="number" min="0" step="0.01" inputmode="decimal" oninput="renderDeliveryChange()" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200">
+                                    <p id="o-change-preview" class="text-amber-400" role="status" aria-live="polite"></p>
+                                </div>
+                            </div>
                         </div>
                         <p id="o-mesa-payment-note" class="hidden text-[11px] text-gray-400">A mesa continuará aberta. O pagamento será confirmado ao fechar a conta.</p>
                         <label class="flex items-center gap-2 text-xs text-gray-400"><input id="o-print" type="checkbox" checked> Imprimir comanda (cozinha e caixa)</label>
@@ -656,9 +674,9 @@
                     <h2 class="text-xl font-bold text-white">Últimos Pedidos Realizados</h2>
                     <button id="clear-order-history" onclick="limparHistoricoPedidos()" class="hidden bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs px-3 py-2 rounded-lg font-semibold">Limpar histórico</button>
                 </div>
-
-                <div class="bg-dark-card rounded-xl border border-dark-border overflow-hidden">
-                    <table class="w-full text-left text-xs">
+                <p class="text-xs text-gray-400 sm:hidden">Deslize a tabela para o lado para ver as ações dos pedidos.</p>
+                <div class="bg-dark-card rounded-xl border border-dark-border overflow-x-auto">
+                    <table class="w-full min-w-[700px] text-left text-xs">
                         <thead class="bg-dark-bg text-gray-400 uppercase font-medium border-b border-dark-border">
                             <tr>
                                 <th class="p-3">Pedido</th>
@@ -786,6 +804,20 @@
             <div class="flex justify-end gap-2">
                 <button type="button" onclick="closePaymentModal()" class="rounded-lg border border-dark-border px-4 py-2 text-xs text-gray-300 hover:text-white">Cancelar</button>
                 <button id="payment-confirm-button" type="button" onclick="confirmOrderPayment()" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-600">Confirmar pagamento</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="payment-correction-modal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
+        <div class="bg-dark-card border border-dark-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+            <h3 class="text-lg font-bold text-white">Corrigir pagamento</h3>
+            <p id="payment-correction-context" class="text-xs text-gray-400"></p>
+            <p class="text-xs text-gray-400">Informe os valores efetivamente recebidos em cada forma. O total deve ser igual ao valor do pedido. O ajuste será lançado no caixa atual.</p>
+            <div id="payment-correction-lines" class="space-y-2"></div>
+            <button type="button" onclick="addPaymentCorrectionLine()" class="rounded-lg border border-dark-border px-3 py-2 text-xs text-gray-200">+ Adicionar forma</button>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closePaymentCorrection()" class="rounded-lg border border-dark-border px-4 py-2 text-xs text-gray-300">Voltar</button>
+                <button type="button" onclick="confirmPaymentCorrection()" class="rounded-lg bg-gold-500 px-4 py-2 text-xs font-bold text-black">Salvar correção</button>
             </div>
         </div>
     </div>
@@ -1684,6 +1716,7 @@ R$ 130,00
             if (tabId === 'cardapio') renderCardapioAdmin();
             if (tabId === 'config-impressao') renderQzSettings();
             if (tabId === 'novo-pedido') renderMenu();
+            if (tabId === 'equipe') renderDeliveryDrivers();
             if (tabId === 'mesas') {
                 renderMesasGrid();
                 syncSharedState();
@@ -1740,6 +1773,7 @@ R$ 130,00
                 updateRolePermissions();
                 renderUsersTable();
                 renderOrdersList();
+                renderKDS();
                 document.getElementById('login-modal').classList.add('hidden');
                 if (pinLengthForRole(user.role) === 8 && String(user.pin).length !== 8) {
                     toast('Atualize o PIN deste perfil para 8 dígitos em Gestão de Funcionários.');
@@ -1759,6 +1793,37 @@ R$ 130,00
         }
 
         // --- GESTÃO DE FUNCIONÁRIOS (ADICIONAR, EDITAR, EXCLUIR) ---
+        function renderDeliveryDrivers() {
+            $('delivery-drivers-list').innerHTML = (S.deliveryDrivers || []).map((driver, index) =>
+                `<div class="flex justify-between items-center gap-2 text-xs text-gray-200"><span>${esc(driver.name)} ${driver.active ? '' : '<span class="text-gray-500">(inativo)</span>'}</span><button type="button" onclick="toggleDeliveryDriver(${index})" class="text-gold-400">${driver.active ? 'Inativar' : 'Reativar'}</button></div>`
+            ).join('') || '<p class="text-xs text-gray-500">Nenhum entregador cadastrado.</p>';
+        }
+        async function addDeliveryDriver() {
+            if (!canManagePromotions()) return toast('Apenas administradores e gerentes podem cadastrar entregadores.');
+            const name = $('delivery-driver-name').value.trim();
+            if (!name) return toast('Informe o nome do entregador.');
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
+            S.deliveryDrivers = S.deliveryDrivers || [];
+            if (S.deliveryDrivers.some(driver => driver.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) return toast('Já existe um entregador com esse nome.');
+            S.deliveryDrivers.push({ id: window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, name, active: true });
+            $('delivery-driver-name').value = '';
+            renderDeliveryDrivers();
+            renderKDS();
+            if (await save()) toast('Entregador cadastrado.');
+        }
+        async function toggleDeliveryDriver(index) {
+            if (!canManagePromotions()) return toast('Apenas administradores e gerentes podem alterar entregadores.');
+            const driver = (S.deliveryDrivers || [])[index];
+            if (!driver) return toast('Entregador não encontrado.');
+            const snapshot = JSON.stringify(driver);
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar os entregadores. Verifique a conexão.');
+            const updated = (S.deliveryDrivers || []).find(candidate => candidate.id === driver.id);
+            if (!updated || JSON.stringify(updated) !== snapshot) return toast('O cadastro foi alterado. Confira e tente novamente.');
+            updated.active = !updated.active;
+            renderDeliveryDrivers();
+            renderKDS();
+            if (await save()) toast(updated.active ? 'Entregador reativado.' : 'Entregador inativado.');
+        }
         function renderUsersTable() {
             const tbody = document.getElementById('users-table-body');
             const visibleUsers = isAdmin() ? users : users.filter(user => user.role !== 'ADMIN');
@@ -2069,7 +2134,7 @@ R$ 130,00
         } catch (error) {
             console.error('Não foi possível carregar o token do agente de impressão:', error);
         }
-        let cart = [], curCat = 'Pizzas', pm = null, selectedMesa = null, selectedCashHistoryId = null, expandedOrderId = null, pendingPaymentTarget = null;
+        let cart = [], curCat = 'Pizzas', pm = null, selectedMesa = null, selectedCashHistoryId = null, expandedOrderId = null, pendingPaymentTarget = null, pendingPaymentCorrection = null;
 
         const $ = id => document.getElementById(id);
         const money = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
@@ -2829,6 +2894,11 @@ R$ 130,00
             $('o-counter-box').classList.toggle('hidden', !['BALCAO', 'RETIRADA'].includes(t));
             $('o-payment-row').classList.toggle('hidden', isMesa);
             $('o-mesa-payment-note').classList.toggle('hidden', !isMesa);
+            $('o-payment-note').textContent = t === 'DELIVERY'
+                ? 'A forma selecionada é uma previsão. Confirme o pagamento somente após o retorno do entregador.'
+                : t === 'RETIRADA'
+                    ? 'A forma selecionada é uma previsão. Confirme o pagamento somente na retirada.'
+                    : 'Selecionar uma forma de pagamento registra o pedido como pago imediatamente. Para receber depois e permitir cancelamento, escolha “Pagar depois”.';
             $('o-submit-label').textContent = isMesa ? 'LANÇAR PEDIDO NA MESA' : 'FINALIZAR PEDIDO';
             if (isMesa) $('o-pay').value = 'Pagar depois';
             else if ($('o-pay').value === 'Pagar depois') $('o-pay').value = 'PIX';
@@ -2998,11 +3068,31 @@ R$ 130,00
         function cartTaxa() { return $('o-type').value === 'DELIVERY' ? (parseFloat($('o-taxa').value) || 0) : 0; }
         function cartSub() { return cart.reduce((a, x) => a + x.qty * x.price, 0); }
         function cartSvc() { return $('o-type').value === 'MESA' && $('o-svc').checked ? +(cartSub() * S.menu.svc / 100).toFixed(2) : 0; }
+        function calculateDeliveryChange(needed, tenderValue, total) {
+            if (needed !== 'yes' && needed !== 'no') return { error: 'Informe se o cliente precisa de troco.' };
+            if (needed === 'no') return { needsChange: false };
+            const totalCents = Math.round(Number(total) * 100);
+            if (!/^\d+(?:\.\d{1,2})?$/.test(tenderValue)) return { error: 'Informe um valor válido para o pagamento, com até duas casas decimais.' };
+            const tenderCents = Math.round(Number(tenderValue) * 100);
+            if (!Number.isSafeInteger(totalCents) || totalCents < 0 || !Number.isSafeInteger(tenderCents) || tenderCents <= 0) return { error: 'Informe um valor válido para o pagamento.' };
+            if (tenderCents < totalCents) return { error: 'O valor informado não pode ser menor que o total do pedido.' };
+            return { needsChange: true, tender: tenderCents / 100, change: (tenderCents - totalCents) / 100 };
+        }
+        function renderDeliveryChange() {
+            const show = $('o-type').value === 'DELIVERY' && $('o-pay').value === 'Dinheiro';
+            const needed = $('o-change-needed').value;
+            $('o-change-box').classList.toggle('hidden', !show);
+            $('o-change-amount-box').classList.toggle('hidden', !show || needed !== 'yes');
+            if (!show || needed !== 'yes') return;
+            const result = calculateDeliveryChange(needed, $('o-change-tender').value, cartSub() + cartTaxa());
+            $('o-change-preview').textContent = result.error || `Troco previsto: ${money(result.change)}`;
+        }
         function renderCart() {
             $('cart-list').innerHTML = cart.map((x, i) => `<div class="bg-dark-bg border border-dark-border rounded-lg p-2 text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-white">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${x.det.map(d => `<div class="text-gray-400 pl-2">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="text-amber-400 pl-2">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-4 mt-1 text-gray-400"><button onclick="qty(${i},-1)">−</button><button onclick="qty(${i},1)">+</button><button onclick="obsItem(${i})" class="hover:text-gold-500">obs</button><button onclick="cart.splice(${i},1);renderCart()" class="text-red-400 ml-auto">remover</button></div></div>`).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum item adicionado</p>';
             const svc = cartSvc(), mesa = $('o-type').value === 'MESA';
             $('cart-svc-row').classList.toggle('hidden', !mesa); $('svc-pct').textContent = S.menu.svc; $('cart-svc').textContent = money(svc);
             $('cart-total').textContent = money(cartSub() + cartTaxa() + svc);
+            renderDeliveryChange();
         }
 
         // ---------- Pedidos ----------
@@ -3023,6 +3113,10 @@ R$ 130,00
             return hours ? `${hours}h ${String(remainingMinutes).padStart(2, '0')}min` : `${minutes} min`;
         }
         function finalize(o, pay) {
+            if (o.type === 'DELIVERY' || o.serviceType === 'RETIRADA') {
+                if (pay && pay !== 'Pagar depois') o.payPref = pay;
+                pay = 'Pagar depois';
+            }
             if (pay && pay !== 'Pagar depois' && !caixaAberto()) {
                 toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
                 return null;
@@ -3054,14 +3148,19 @@ R$ 130,00
             if (!currentUser) return toast('Faça login antes de lançar um pedido.');
             const type = $('o-type').value;
             const payment = type === 'MESA' ? 'Pagar depois' : $('o-pay').value;
-            if (payment !== 'Pagar depois' && !caixaAberto()) return toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
+            if (!['DELIVERY', 'RETIRADA'].includes(type) && payment !== 'Pagar depois' && !caixaAberto()) return toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
             const customerName = type === 'DELIVERY' ? $('o-cli').value.trim() :
                 ['BALCAO', 'RETIRADA'].includes(type) ? $('o-counter-cli').value.trim() : '';
-            const o = { type: type === 'RETIRADA' ? 'BALCAO' : type, serviceType: type === 'RETIRADA' ? 'RETIRADA' : '', printRequested: $('o-print').checked, mesa: type === 'MESA' ? +$('o-mesa').value : null, cli: customerName, tel: type === 'DELIVERY' ? formatBrazilPhone($('o-tel').value) : '', end: $('o-end').value.trim(), bairro: $('o-bairro').value.trim(), items: cart.map(x => ({ ...x })), taxa: cartTaxa(), svc: cartSvc(), svcPct: S.menu.svc, by: currentUser.name, byId: currentUser.id };
+            const o = { type: type === 'RETIRADA' ? 'BALCAO' : type, serviceType: type === 'RETIRADA' ? 'RETIRADA' : '', printRequested: $('o-print').checked, mesa: type === 'MESA' ? +$('o-mesa').value : null, cli: customerName, tel: type === 'DELIVERY' ? formatBrazilPhone($('o-tel').value) : '', end: $('o-end').value.trim(), bairro: $('o-bairro').value.trim(), items: cart.map(x => ({ ...x })), taxa: cartTaxa(), svc: cartSvc(), svcPct: S.menu.svc, svcEnabled: type === 'MESA' && $('o-svc').checked, by: currentUser.name, byId: currentUser.id };
             if (type === 'DELIVERY' && (!o.cli || !o.end)) return toast('Delivery: informe nome e endereço');
             if (type === 'DELIVERY' && cliLoaded && !$('o-conf').checked) return toast('Confirme o endereço com o cliente');
+            if (type === 'DELIVERY' && payment === 'Dinheiro') {
+                const change = calculateDeliveryChange($('o-change-needed').value, $('o-change-tender').value, cartSub() + cartTaxa());
+                if (change.error) return toast(change.error);
+                o.deliveryCash = change;
+            }
             if (!finalize(o, payment)) return;
-            cart = []; ['o-cli', 'o-counter-cli', 'o-tel', 'o-end', 'o-bairro', 'o-busca'].forEach(id => $(id).value = ''); $('o-taxa').value = '7'; cliLoaded = false; $('o-conf').checked = false; $('o-conf-box').classList.add('hidden'); $('o-busca-res').classList.add('hidden'); renderCart();
+            cart = []; ['o-cli', 'o-counter-cli', 'o-tel', 'o-end', 'o-bairro', 'o-busca', 'o-change-needed', 'o-change-tender'].forEach(id => $(id).value = ''); $('o-taxa').value = '7'; cliLoaded = false; $('o-conf').checked = false; $('o-conf-box').classList.add('hidden'); $('o-busca-res').classList.add('hidden'); renderCart();
             toast(`Pedido #${o.id} enviado para a cozinha`);
             if (type === 'MESA') {
                 selectedMesa = o.mesa;
@@ -3073,6 +3172,7 @@ R$ 130,00
             if (!caixaAberto()) return toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
             const order = S.orders.find(item => String(item.id) === String(id));
             if (!order || order.paid || order.status === 'CANCELADO') return;
+            if (order.type === 'DELIVERY' && order.status !== 'PRONTO') return toast('Marque o delivery como pronto e selecione o entregador antes de confirmar o pagamento.');
             if (order.type === 'MESA') {
                 const tableOrders = mesaOrders(Number(order.mesa));
                 if (!tableOrders.length) return toast('Esta mesa não possui pedidos em aberto.');
@@ -3141,11 +3241,16 @@ R$ 130,00
             pendingPaymentTarget.lastTotal = total;
             $('payment-modal-title').textContent = mesaNumber === null ? 'Receber pagamento' : `Fechar conta da Mesa ${mesaNumber}`;
             $('payment-modal-context').textContent = mesaNumber === null
-                ? `Pedido #${openOrders[0].id}`
+                ? `Pedido #${openOrders[0].id}${openOrders[0].type === 'DELIVERY' ? ' • confirme após o retorno do entregador' : openOrders[0].serviceType === 'RETIRADA' ? ' • confirme na retirada' : ''}`
                 : `${openOrders.length} pedido(s) em aberto • pré-conta será impressa`;
             $('payment-modal-total').textContent = money(total);
             $('payment-lines').innerHTML = '';
-            addPaymentLine('Dinheiro', total);
+            const preferredPayment = mesaNumber === null && (openOrders[0].type === 'DELIVERY' || openOrders[0].serviceType === 'RETIRADA') && PAYS.includes(openOrders[0].payPref)
+                ? openOrders[0].payPref : 'Dinheiro';
+            const plannedTender = mesaNumber === null && openOrders[0].type === 'DELIVERY' && preferredPayment === 'Dinheiro' && openOrders[0].deliveryCash?.needsChange
+                ? Number(openOrders[0].deliveryCash.tender) : total;
+            if (plannedTender !== total) $('payment-modal-context').textContent += ' • confira o valor recebido; o valor preenchido é apenas previsto';
+            addPaymentLine(preferredPayment, Number.isFinite(plannedTender) && plannedTender >= total ? plannedTender : total);
             $('payment-error').classList.add('hidden');
             $('payment-modal').classList.remove('hidden');
             $('payment-modal').classList.add('flex');
@@ -3280,6 +3385,9 @@ R$ 130,00
                 closePaymentModal();
                 return toast('Os pedidos desta conta já foram pagos ou cancelados.');
             }
+            if (orders.some(order => order.type === 'DELIVERY' && order.status !== 'PRONTO')) {
+                return toast('Marque o delivery como pronto e selecione o entregador antes de confirmar o pagamento.');
+            }
             const { result, adjustments } = readPaymentDraft();
             if (result.error) return toast(result.error);
             if (result.remainingCents !== 0) {
@@ -3304,7 +3412,11 @@ R$ 130,00
                 if (unallocated > 0) allocationFailed = true;
             });
             if (allocationFailed) return toast('Não foi possível distribuir o pagamento entre os pedidos. Confira os valores e tente novamente.');
+            if (orders.some(order => order.type === 'DELIVERY') && !confirm('O entregador já retornou e o pagamento foi recebido?')) return;
+            if (orders.some(order => order.serviceType === 'RETIRADA') && !confirm('O cliente está retirando o pedido e o pagamento foi recebido?')) return;
             const timestamp = Date.now();
+            const readyItems = orders.filter(order => order.type !== 'DELIVERY' && order.status === 'PENDENTE').reduce((count, order) =>
+                count + (order.items || []).reduce((itemCount, item) => itemCount + (Number(item.qty) || 0), 0), 0);
             let changeRecorded = false;
             orders.forEach((order, orderIndex) => {
                 const orderPayments = payments.map((payment, paymentIndex) => ({
@@ -3326,8 +3438,10 @@ R$ 130,00
                 order.paymentDetails = orderPayments;
                 order.change = 0;
                 order.paidAt = timestamp;
-                order.status = 'PRONTO';
-                order.readyAt = timestamp;
+                if (order.type !== 'DELIVERY') {
+                    order.status = 'PRONTO';
+                    order.readyAt = timestamp;
+                }
                 if (!orderPayments.length && order.total === 0) orderPayments.push({ method: '', amount: 0 });
                 orderPayments.forEach(payment => {
                     const movement = {
@@ -3352,18 +3466,162 @@ R$ 130,00
             const tableNumber = pendingPaymentTarget.mesaNumber;
             closePaymentModal();
             renderAll();
-            const readyItems = orders.reduce((count, order) =>
-                count + (order.items || []).reduce((itemCount, item) => itemCount + (Number(item.qty) || 0), 0), 0);
-            toast(`${tableNumber === null ? 'Pedido recebido' : `Conta da Mesa ${tableNumber} paga`}. ${readyItems} produto(s) pronto(s) e removido(s) do KDS. Troco: ${money(result.changeCents / 100)}.`);
+            toast(`${tableNumber === null ? 'Pedido recebido' : `Conta da Mesa ${tableNumber} paga`}. ${readyItems} produto(s) removido(s) do KDS. Troco: ${money(result.changeCents / 100)}.`);
         }
-        function cancelOrder(id) {
+        function recordedOrderPayments(order) {
+            const totalCents = Math.round(Number(order.total) * 100);
+            if (!Number.isFinite(totalCents) || totalCents < 0) return null;
+            const payments = totalCents === 0 ? [{ method: '', amount: 0 }] :
+                Array.isArray(order.paymentDetails) && order.paymentDetails.length
+                    ? order.paymentDetails : [{ method: order.pay, amount: order.total }];
+            if (payments.some(payment => (totalCents > 0 && !PAYS.includes(payment.method)) || !Number.isFinite(Number(payment.amount)) || Number(payment.amount) < 0 || (totalCents > 0 && Number(payment.amount) === 0))) return null;
+            if (payments.reduce((sum, payment) => sum + Math.round(Number(payment.amount) * 100), 0) !== totalCents) return null;
+            const movements = [S.caixa, ...(S.caixaHistory || [])].flatMap(session => session?.movs || [])
+                .filter(movement => movement.type === 'Venda' && String(movement.orderId ?? (movement.desc || '').match(/Pedido Nº (\d+)/)?.[1]) === String(order.id));
+            if (!movements.length || movements.some(movement => !Number.isFinite(Number(movement.v)) || (Number(movement.v) !== 0 && !PAYS.includes(movement.pay)))) return null;
+            const expected = new Map(), recorded = new Map();
+            payments.forEach(payment => expected.set(payment.method, (expected.get(payment.method) || 0) + Math.round(Number(payment.amount) * 100)));
+            movements.forEach(movement => recorded.set(movement.pay || '', (recorded.get(movement.pay || '') || 0) + Math.round(Number(movement.v) * 100)));
+            if ([...new Set([...expected.keys(), ...recorded.keys()])].some(method => (expected.get(method) || 0) !== (recorded.get(method) || 0))) return null;
+            return payments.map(payment => ({ method: payment.method, amount: Math.round(Number(payment.amount) * 100) / 100 }));
+        }
+        function financialOrderSnapshot(order) {
+            return JSON.parse(JSON.stringify({
+                type: order.type, sub: order.sub, total: order.total, taxa: order.taxa,
+                svc: order.svc, discount: order.discount, items: order.items, by: order.by
+            }));
+        }
+        function appendPaymentAdjustment(order, payments, multiplier, kind, timestamp) {
+            const snapshot = financialOrderSnapshot(order);
+            payments.forEach(payment => S.caixa.movs.push({
+                t: timestamp, type: 'Venda', desc: `${kind === 'cancelamento' ? 'Estorno' : 'Correção de pagamento'} do pedido Nº ${order.id}`,
+                pay: payment.method, v: multiplier * payment.amount, orderId: order.id,
+                orderType: order.type, by: order.by || '', adjustment: kind, orderSnapshot: snapshot,
+                adjustedBy: currentUser.name
+            }));
+        }
+        function openPaymentCorrection(id) {
+            if (!isAdmin()) return toast('Somente o administrador pode corrigir pagamentos.');
+            if (!caixaAberto()) return toast('Abra o caixa para registrar a correção.');
             const order = S.orders.find(item => item.id === id);
-            if (!order || order.paid || !confirm(`Cancelar pedido #${id}?`)) return;
-            order.status = 'CANCELADO';
-            renderAll();
-            if (qzSettings.options.printCancellation) printThermal('cancel', id);
+            if (!order || !order.paid || order.status === 'CANCELADO') return toast('Pedido pago não disponível para correção.');
+            const payments = recordedOrderPayments(order);
+            if (!payments) return toast('Não foi possível conferir o pagamento original deste pedido.');
+            if (Number(order.total) === 0) return toast('Este pedido não possui valor pago para corrigir.');
+            pendingPaymentCorrection = { id, orderSnapshot: JSON.stringify(order), cashId: S.caixa.id };
+            $('payment-correction-context').textContent = `Pedido #${id} • total ${money(order.total)}`;
+            $('payment-correction-lines').innerHTML = '';
+            payments.forEach(payment => addPaymentCorrectionLine(payment.method, payment.amount));
+            $('payment-correction-modal').classList.remove('hidden');
+            $('payment-correction-modal').classList.add('flex');
         }
-        function kdsDone(id) { const o = S.orders.find(x => x.id === id); if (o) { o.status = 'PRONTO'; renderAll(); } }
+        function addPaymentCorrectionLine(method = 'PIX', amount = 0) {
+            const options = PAYS.map(value => `<option value="${esc(value)}"${value === method ? ' selected' : ''}>${esc(value)}</option>`).join('');
+            $('payment-correction-lines').insertAdjacentHTML('beforeend', `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2" data-correction-line><select aria-label="Forma de pagamento corrigida" class="min-w-0 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200">${options}</select><input aria-label="Valor corrigido" type="number" min="0" step="0.01" value="${Number(amount).toFixed(2)}" class="min-w-0 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><button type="button" onclick="this.parentElement.remove()" class="text-red-400 text-xs px-2">Remover</button></div>`);
+        }
+        function closePaymentCorrection() {
+            $('payment-correction-modal').classList.add('hidden');
+            $('payment-correction-modal').classList.remove('flex');
+            pendingPaymentCorrection = null;
+        }
+        async function confirmPaymentCorrection() {
+            if (!isAdmin()) return toast('Somente o administrador pode corrigir pagamentos.');
+            if (!pendingPaymentCorrection || !caixaAberto()) return toast('Abra o caixa para registrar a correção.');
+            const draft = pendingPaymentCorrection;
+            const order = S.orders.find(item => item.id === draft.id);
+            if (!order || !order.paid || order.status === 'CANCELADO') return toast('Pedido pago não disponível para correção.');
+            const previous = recordedOrderPayments(order);
+            if (!previous) return toast('Não foi possível conferir o pagamento original deste pedido.');
+            const lines = [...$('payment-correction-lines').querySelectorAll('[data-correction-line]')].map(line => ({
+                method: line.querySelector('select').value, amount: line.querySelector('input').value
+            }));
+            if (!lines.length || lines.some(line => !PAYS.includes(line.method) || !/^\d+(?:\.\d{1,2})?$/.test(line.amount) || Number(line.amount) <= 0)) {
+                return toast('Informe formas de pagamento e valores válidos, com até duas casas decimais.');
+            }
+            const amounts = new Map();
+            lines.forEach(line => amounts.set(line.method, (amounts.get(line.method) || 0) + Math.round(Number(line.amount) * 100)));
+            if ([...amounts.values()].reduce((sum, cents) => sum + cents, 0) !== Math.round(Number(order.total) * 100)) {
+                return toast('A soma das formas de pagamento deve ser igual ao total do pedido.');
+            }
+            const corrected = [...amounts].map(([method, cents]) => ({ method, amount: cents / 100 }));
+            if (!confirm(`Corrigir o pagamento do pedido #${order.id}? Os ajustes serão lançados no caixa atual.`)) return;
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            const updated = S.orders.find(item => item.id === draft.id);
+            if (!isAdmin() || !updated || JSON.stringify(updated) !== draft.orderSnapshot || !caixaAberto() || S.caixa.id !== draft.cashId || JSON.stringify(recordedOrderPayments(updated)) !== JSON.stringify(previous)) {
+                closePaymentCorrection();
+                return toast('Pedido ou caixa foi alterado. Confira e tente novamente.');
+            }
+            const timestamp = Date.now();
+            appendPaymentAdjustment(updated, previous, -1, 'correcao', timestamp);
+            appendPaymentAdjustment(updated, corrected, 1, 'correcao', timestamp);
+            updated.paymentHistory = updated.paymentHistory || [];
+            updated.paymentHistory.push({ action: 'correcao', at: timestamp, by: currentUser.name, cashId: S.caixa.id, previous, corrected, previousChange: updated.change || 0 });
+            updated.paymentDetails = corrected;
+            updated.pay = corrected.map(payment => payment.method).join(' + ');
+            updated.change = 0;
+            closePaymentCorrection();
+            renderAll(false);
+            if (await save()) toast('Forma de pagamento corrigida no caixa atual.');
+        }
+        async function cancelOrder(id) {
+            const order = S.orders.find(item => item.id === id);
+            if (!order || order.status === 'CANCELADO') return toast('O pedido não está disponível para cancelamento.');
+            if (order.paid && !isAdmin()) return toast('Somente o administrador pode cancelar pedidos pagos.');
+            if (order.paid && !caixaAberto()) return toast('Abra o caixa para registrar o estorno.');
+            const payments = order.paid ? recordedOrderPayments(order) : null;
+            if (order.paid && !payments) return toast('Não foi possível conferir o pagamento original para o estorno.');
+            const snapshot = JSON.stringify(order);
+            const cashId = order.paid ? S.caixa.id : null;
+            if (!confirm(`Cancelar pedido #${id}?${order.paid ? '\nO estorno será registrado no caixa atual. Devolva o pagamento ao cliente separadamente.' : ''}${order.deliveryDriver ? '\nA taxa da entrega já expedida permanecerá no acerto do entregador.' : ''}`)) return;
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            const updated = S.orders.find(item => item.id === id);
+            if (!updated || JSON.stringify(updated) !== snapshot || updated.status === 'CANCELADO' || (updated.paid && (!isAdmin() || !caixaAberto() || S.caixa.id !== cashId || JSON.stringify(recordedOrderPayments(updated)) !== JSON.stringify(payments)))) {
+                return toast('O pedido foi alterado em outro dispositivo. Confira e tente novamente.');
+            }
+            if (updated.paid) {
+                const timestamp = Date.now();
+                appendPaymentAdjustment(updated, payments, -1, 'cancelamento', timestamp);
+                updated.paymentHistory = updated.paymentHistory || [];
+                updated.paymentHistory.push({ action: 'cancelamento', at: timestamp, by: currentUser.name, cashId: S.caixa.id, previous: payments });
+            }
+            updated.status = 'CANCELADO';
+            renderAll(false);
+            const saved = await save();
+            if (qzSettings.options.printCancellation) printThermal('cancel', id);
+            if (saved) toast(`Pedido #${id} cancelado.`);
+        }
+        async function kdsDone(id) {
+            const order = S.orders.find(candidate => candidate.id === id);
+            if (!order || order.status !== 'PENDENTE') return toast('Pedido não está mais em preparação.');
+            if (order.type !== 'DELIVERY') {
+                order.status = 'PRONTO';
+                renderAll();
+                return;
+            }
+            if (!currentUser) return toast('Faça login antes de expedir o pedido.');
+            if (!caixaAberto()) return toast('Abra o caixa antes de expedir entregas para registrar o acerto.');
+            const driverId = $(`delivery-driver-${id}`).value;
+            const driver = (S.deliveryDrivers || []).find(candidate => candidate.id === driverId && candidate.active);
+            if (!driver) return toast('Selecione um entregador ativo antes de expedir.');
+            const snapshot = JSON.stringify(order);
+            const cashId = S.caixa.id;
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar o pedido. Verifique a conexão.');
+            const updated = S.orders.find(candidate => candidate.id === id);
+            const selectedDriver = (S.deliveryDrivers || []).find(candidate => candidate.id === driverId && candidate.active);
+            if (!updated || JSON.stringify(updated) !== snapshot || !selectedDriver || !caixaAberto() || S.caixa.id !== cashId) {
+                return toast('Pedido, entregador ou caixa foi alterado. Confira e tente novamente.');
+            }
+            const fee = Number(updated.taxa || 0);
+            if (!Number.isFinite(fee) || fee < 0) return toast('A taxa de entrega do pedido é inválida.');
+            const dispatch = { orderId: updated.id, driverId: selectedDriver.id, driverName: selectedDriver.name, fee, at: Date.now() };
+            updated.deliveryDriver = { id: selectedDriver.id, name: selectedDriver.name, cashId, at: dispatch.at };
+            updated.status = 'PRONTO';
+            updated.readyAt = dispatch.at;
+            S.caixa.deliveryDispatches = S.caixa.deliveryDispatches || [];
+            S.caixa.deliveryDispatches.push(dispatch);
+            renderAll(false);
+            if (await save()) toast(`Pedido expedido com ${selectedDriver.name}. Taxa: ${money(fee)}.`);
+        }
         function stLabel(o) {
             if (o.status === 'CANCELADO') return ['Cancelado', 'red'];
             if (o.paid && o.status !== 'PENDENTE') return ['Concluído', 'emerald'];
@@ -3374,6 +3632,7 @@ R$ 130,00
         function renderAll(persist = true) {
             renderOrdersList();
             renderKDS();
+            renderDeliveryDrivers();
             renderMesasGrid();
             renderCaixaLedger();
             renderCaixaHistory();
@@ -3400,8 +3659,11 @@ R$ 130,00
                             <div>Atendente: <span class="text-gray-200">${esc(o.by || '—')}</span></div>
                             ${o.cli ? `<div>Cliente: <span class="text-gray-200">${esc(o.cli)}</span></div>` : ''}
                             ${o.type === 'DELIVERY' ? `<div>Telefone: <span class="text-gray-200">${esc(o.tel || '—')}</span></div><div>Endereço: <span class="text-gray-200">${esc(o.end || '—')}</span></div><div>Bairro: <span class="text-gray-200">${esc(o.bairro || '—')}</span></div>` : ''}
+                            ${o.deliveryDriver ? `<div>Entregador: <span class="text-gray-200">${esc(o.deliveryDriver.name)}</span></div>` : ''}
                         </div>
                         <div class="border-t border-dark-border pt-2">${items}</div>
+                        ${(o.removedItems || []).length ? `<div class="border-t border-dark-border pt-2 text-red-300"><div class="font-bold">Itens removidos da mesa</div>${o.removedItems.map(entry => `<div>${entry.item.qty}x ${esc(entry.item.name)} • ${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')}</div>`).join('')}</div>` : ''}
+                        ${(o.paymentHistory || []).length ? `<div class="border-t border-dark-border pt-2 text-gray-400"><div class="font-bold text-white">Alterações financeiras</div>${o.paymentHistory.map(entry => `<div>${entry.action === 'cancelamento' ? 'Cancelamento e estorno' : 'Correção de pagamento'} • ${esc(entry.by)} • ${new Date(entry.at).toLocaleString('pt-BR')} • caixa ${esc(entry.cashId)}<div class="pl-2">Anterior: ${(entry.previous || []).map(payment => `${esc(payment.method || 'Sem pagamento')} ${money(payment.amount)}`).join(' + ')}${entry.corrected ? ` • Corrigido: ${entry.corrected.map(payment => `${esc(payment.method)} ${money(payment.amount)}`).join(' + ')}` : ''}</div></div>`).join('')}</div>` : ''}
                         <div class="ml-auto max-w-xs space-y-1 border-t border-dark-border pt-2 text-gray-400">
                             <div class="flex justify-between"><span>Subtotal</span><span>${money(o.sub ?? (o.items || []).reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0))}</span></div>
                             ${o.taxa ? `<div class="flex justify-between"><span>Taxa de entrega</span><span>${money(o.taxa)}</span></div>` : ''}
@@ -3409,19 +3671,21 @@ R$ 130,00
                             ${o.removedService ? `<div class="flex justify-between"><span>Serviço removido</span><span>${money(o.removedService)}</span></div>` : ''}
                             ${o.discount ? `<div class="flex justify-between"><span>Desconto</span><span>- ${money(o.discount)}</span></div>` : ''}
                             <div class="flex justify-between font-bold text-white"><span>Total</span><span class="text-gold-400">${money(o.total)}</span></div>
-                            <div class="flex justify-between"><span>Pagamento</span><span>${esc(o.paid ? o.pay : o.payPref || 'A receber')}</span></div>
+                            <div class="flex justify-between"><span>Pagamento</span><span>${esc(o.paid ? o.pay : o.payPref ? `A receber • ${o.payPref}` : 'A receber')}</span></div>
+                            ${o.deliveryCash ? o.deliveryCash.needsChange ? `<div class="flex justify-between"><span>Valor previsto do cliente</span><span>${money(o.deliveryCash.tender)}</span></div><div class="flex justify-between"><span>Troco previsto</span><span>${money(o.deliveryCash.change)}</span></div>` : '<div>Cliente informou que não precisa de troco.</div>' : ''}
                             ${o.paid && o.change ? `<div class="flex justify-between"><span>Troco</span><span>${money(o.change)}</span></div>` : ''}
                         </div>
                         ${isOrderOpen(o) ? `<div class="flex justify-end border-t border-dark-border pt-3"><button type="button" onclick="receive(${o.id})" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-600">${o.type === 'MESA' ? 'Fechar conta da mesa' : 'Fechar conta / Receber'}</button></div>` : ''}
+                        ${o.paid && o.status !== 'CANCELADO' && isAdmin() ? `<div class="flex flex-wrap justify-end gap-2 border-t border-dark-border pt-3"><button type="button" onclick="openPaymentCorrection(${o.id})" class="rounded-lg border border-gold-500 px-3 py-2 text-xs text-gold-400">Corrigir pagamento</button><button type="button" onclick="cancelOrder(${o.id})" class="rounded-lg border border-red-500 px-3 py-2 text-xs text-red-400">Cancelar pedido pago</button></div>` : ''}
                     </div>
                 </td></tr>`;
-                return `<tr class="hover:bg-dark-hover"><td class="p-3 font-bold text-gold-500">#${o.id}</td><td class="p-3 font-medium text-white">${esc(o.type === 'DELIVERY' ? o.cli : where(o))}${o.type !== 'DELIVERY' && o.cli ? `<div class="text-[10px] text-gray-300">${esc(o.cli)}</div>` : ''}<div class="text-[10px] text-gray-500">${esc(o.by || '')}</div></td><td class="p-3 text-gray-400">${esc(o.bairro || '-')}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${c}-500/10 text-${c}-400">${l}</span>${o.paid ? `<div class="text-[10px] text-gray-500 mt-1">${esc(o.pay)}</div>` : ''}</td><td class="p-3 font-bold text-white">${money(o.total)}</td><td class="p-3 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1"><button onclick="toggleOrderDetails(${o.id})" aria-label="${expandedOrderId === o.id ? 'Ocultar' : 'Ver'} pedido ${o.id}" title="${expandedOrderId === o.id ? 'Ocultar pedido' : 'Ver pedido'}" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="${expandedOrderId === o.id ? 'chevron-up' : 'list'}" class="w-4 h-4"></i></button><button onclick="printThermal('kitchen',${o.id})" aria-label="Reimprimir comanda da cozinha do pedido ${o.id}" title="Reimprimir cozinha" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="chef-hat" class="w-4 h-4"></i></button><button onclick="printThermal('caixa',${o.id})" aria-label="Reimprimir comanda geral do pedido ${o.id}" title="Reimprimir comanda geral" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="printer" class="w-4 h-4"></i></button>${live && !o.paid ? `<button onclick="receive(${o.id})" class="bg-gold-500 text-black text-xs font-bold px-2 py-1 rounded">${o.type === 'MESA' ? 'Fechar conta' : 'Receber'}</button><button onclick="cancelOrder(${o.id})" aria-label="Cancelar pedido ${o.id}" title="Cancelar pedido" class="text-red-400 text-xs px-1">✕</button>` : ''}</div></td></tr>${expandedOrderId === o.id ? details : ''}`;
+                return `<tr class="hover:bg-dark-hover"><td class="p-3 font-bold text-gold-500">#${o.id}</td><td class="p-3 font-medium text-white">${esc(o.type === 'DELIVERY' ? o.cli : where(o))}${o.type !== 'DELIVERY' && o.cli ? `<div class="text-[10px] text-gray-300">${esc(o.cli)}</div>` : ''}<div class="text-[10px] text-gray-500">${esc(o.by || '')}</div></td><td class="p-3 text-gray-400">${esc(o.bairro || '-')}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${c}-500/10 text-${c}-400">${l}</span>${o.paid ? `<div class="text-[10px] text-gray-500 mt-1">${esc(o.pay)}</div>` : ''}</td><td class="p-3 font-bold text-white">${money(o.total)}</td><td class="p-3 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1"><button onclick="toggleOrderDetails(${o.id})" aria-label="${expandedOrderId === o.id ? 'Ocultar' : 'Ver'} pedido ${o.id}" title="${expandedOrderId === o.id ? 'Ocultar pedido' : 'Ver pedido'}" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="${expandedOrderId === o.id ? 'chevron-up' : 'list'}" class="w-4 h-4"></i></button><button onclick="printThermal('kitchen',${o.id})" aria-label="Reimprimir comanda da cozinha do pedido ${o.id}" title="Reimprimir cozinha" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="chef-hat" class="w-4 h-4"></i></button><button onclick="printThermal('caixa',${o.id})" aria-label="Reimprimir comanda geral do pedido ${o.id}" title="Reimprimir comanda geral" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="printer" class="w-4 h-4"></i></button>${live && !o.paid ? `<button onclick="receive(${o.id})" class="bg-gold-500 text-black text-xs font-bold px-2 py-1 rounded">${o.type === 'MESA' ? 'Fechar conta' : 'Receber'}</button><button onclick="cancelOrder(${o.id})" aria-label="Cancelar pedido ${o.id}" title="Cancelar pedido" class="text-red-400 text-xs px-2 py-1">Cancelar</button>` : ''}</div></td></tr>${expandedOrderId === o.id ? details : ''}`;
             }).join('') || '<tr><td colspan="6" class="p-6 text-center text-gray-500">Nenhum pedido ainda</td></tr>';
             lucide.createIcons();
         }
         function limparHistoricoPedidos() {
             if (!isAdmin()) return toast('Somente o administrador pode limpar o histórico de pedidos.');
-            const historicalOrders = S.orders.filter(order => !isOrderOpen(order));
+            const historicalOrders = S.orders.filter(order => !isOrderOpen(order) && !(order.type === 'DELIVERY' && order.status === 'PENDENTE'));
             if (!historicalOrders.length) return toast('Não há pedidos concluídos ou cancelados para limpar.');
             if (!confirm(`Serão removidos ${historicalOrders.length} pedido(s) concluído(s) ou cancelado(s). Pedidos em preparação ou aguardando pagamento serão mantidos. Deseja continuar?`)) return;
 
@@ -3445,13 +3709,13 @@ R$ 130,00
             ]));
             [S.caixa, ...S.caixaHistory].forEach(session => {
                 (session.movs || []).forEach(movement => {
-                    if (movement.type === 'Venda' && orderSnapshots.has(String(movement.orderId))) {
+                    if (movement.type === 'Venda' && !movement.orderSnapshot && orderSnapshots.has(String(movement.orderId))) {
                         movement.orderSnapshot = orderSnapshots.get(String(movement.orderId));
                     }
                 });
             });
 
-            S.orders = S.orders.filter(isOrderOpen);
+            S.orders = S.orders.filter(order => isOrderOpen(order) || (order.type === 'DELIVERY' && order.status === 'PENDENTE'));
             expandedOrderId = null;
             renderAll(false);
             save().then(saved => {
@@ -3466,9 +3730,15 @@ R$ 130,00
         }
         function renderKDS() {
             const p = S.orders.filter(o => o.status === 'PENDENTE');
+            const selections = new Map(Array.from(document.querySelectorAll('[id^="delivery-driver-"]'))
+                .filter(element => element.tagName === 'SELECT').map(element => [element.id, element.value]));
             $('kds-count').textContent = p.length + (p.length === 1 ? ' Pedido Pendente' : ' Pedidos Pendentes');
             $('kds-cards-container').innerHTML = p.map(o => { const min = orderAgeMinutes(o);
-                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div><button onclick="kdsDone(${o.id})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button></div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
+                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div>${o.type === 'DELIVERY' ? `<label class="block text-xs text-gray-300">Entregador<select id="delivery-driver-${o.id}" class="mt-1 w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200"><option value="">Selecione o entregador</option>${(S.deliveryDrivers || []).filter(driver => driver.active).map(driver => `<option value="${esc(driver.id)}">${esc(driver.name)}</option>`).join('')}</select></label>` : ''}<button onclick="kdsDone(${o.id})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button>${isAdmin() || (!o.paid && (o.type === 'DELIVERY' || o.serviceType === 'RETIRADA')) ? `<button type="button" onclick="cancelOrder(${o.id})" class="w-full border border-red-500/50 text-red-400 hover:bg-red-500/10 font-bold py-2 rounded text-xs">CANCELAR PEDIDO</button>` : ''}</div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
+            selections.forEach((value, id) => {
+                const select = $(id);
+                if (select && Array.from(select.options).some(option => option.value === value)) select.value = value;
+            });
         }
 
         // ---------- Mesas ----------
@@ -3553,7 +3823,7 @@ R$ 130,00
                         <span data-order-age="${orderCreatedAt(o) || Date.now()}" class="text-right ${delayed ? 'text-red-400' : 'text-gray-400'}">${delayed ? 'ATRASADO • ' : ''}${formatOrderAge(ageMinutes)}<span class="block text-gray-500">${new Date(o.at).toLocaleString('pt-BR')}</span></span>
                     </div>
                     <div class="text-[10px] text-gray-500">Atendido por ${esc(o.by || '—')} • ${esc(stLabel(o)[0])}</div>
-                    ${o.items.map(x => `<div class="text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-gray-200">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${x.det.map(d => `<div class="pl-2 text-gray-400">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">Obs: ${esc(x.obs)}</div>` : ''}</div>`).join('')}
+                    ${o.items.map((x, i) => `<div class="text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-gray-200">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${(x.det || []).map(d => `<div class="pl-2 text-gray-400">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-3 mt-1">${x.qty > 1 ? `<button type="button" onclick="removerItemMesa(${o.id}, ${i}, false)" class="text-amber-400 hover:text-amber-300" aria-label="Reduzir uma unidade de ${esc(x.name)} do pedido ${o.id}">− 1 unidade</button>` : ''}<button type="button" onclick="removerItemMesa(${o.id}, ${i}, true)" class="text-red-400 hover:text-red-300" aria-label="Remover ${esc(x.name)} do pedido ${o.id}">Remover item</button></div></div>`).join('')}
                     ${(o.taxa || o.svc) ? `<div class="space-y-1 border-t border-dark-border pt-2 text-xs">${o.taxa ? `<div class="flex justify-between text-gray-400"><span>Taxa de entrega</span><span>${money(o.taxa)}</span></div>` : ''}${o.svc ? `<div class="flex justify-between text-gray-400"><span>Serviço</span><span>${money(o.svc)}</span></div>` : ''}</div>` : ''}
                     <div class="flex justify-between text-xs font-bold text-white"><span>Total do pedido</span><span>${money(o.total)}</span></div>
                 </div>`;
@@ -3563,6 +3833,47 @@ R$ 130,00
                 ${orders.length ? `<div class="mesa-orders-list max-h-[55vh] overflow-y-auto pr-1 space-y-3">${items}</div><div class="border-t border-dark-border pt-3 flex justify-between font-bold text-white"><span>TOTAL DA CONTA</span><span class="text-gold-400">${money(total)}</span></div>
                 <button onclick="fecharMesa(${selectedMesa})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold py-2.5 rounded-lg transition">FECHAR MESA / RECEBER CONTA</button>` : '<p class="text-xs text-gray-400">Esta mesa não possui pedidos em aberto.</p>'}
                 <button onclick="adicionarItensMesa(${selectedMesa})" class="mesa-details-add-order w-full bg-dark-bg border border-dark-border hover:border-gold-500 text-gray-200 text-xs font-semibold py-2.5 rounded-lg transition">ADICIONAR ITENS À MESA</button>`;
+        }
+        async function removerItemMesa(orderId, itemIndex, removeAll) {
+            if (!currentUser) return toast('Faça login antes de alterar uma mesa.');
+            const order = S.orders.find(candidate => candidate.id === orderId);
+            const item = order?.items?.[itemIndex];
+            if (!order || order.type !== 'MESA' || Number(order.mesa) !== selectedMesa || !isOrderOpen(order) || !item) {
+                return toast('O item não está mais disponível nesta mesa.');
+            }
+            const snapshot = JSON.stringify(order);
+            const quantity = removeAll ? item.qty : 1;
+            if (!confirm(`Remover ${quantity}x ${item.name} do pedido #${orderId}? Se necessário, avise a cozinha: a comanda impressa não será alterada.`)) return;
+            if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar a mesa. Verifique a conexão e tente novamente.');
+            const updatedOrder = S.orders.find(candidate => candidate.id === orderId);
+            if (!updatedOrder || JSON.stringify(updatedOrder) !== snapshot || !isOrderOpen(updatedOrder) || Number(updatedOrder.mesa) !== selectedMesa) {
+                return toast('O pedido foi alterado em outro dispositivo. Confira a mesa e tente novamente.');
+            }
+            const updatedItem = updatedOrder.items[itemIndex];
+            if (updatedOrder.items.length === 1 && quantity === updatedItem.qty) {
+                updatedOrder.status = 'CANCELADO';
+                renderAll(false);
+                const saved = await save();
+                if (qzSettings.options.printCancellation) printThermal('cancel', orderId);
+                if (saved) toast('Último item removido; pedido cancelado. Avise a cozinha se necessário.');
+                return;
+            }
+            const oldSubtotal = Number(updatedOrder.sub);
+            const serviceEnabled = updatedOrder.svcEnabled ?? Number(updatedOrder.svc) > 0;
+            const servicePercent = updatedOrder.svcPct != null
+                ? Number(updatedOrder.svcPct)
+                : oldSubtotal > 0 ? Number(updatedOrder.svc) * 100 / oldSubtotal : 0;
+            updatedOrder.svcEnabled = serviceEnabled;
+            updatedOrder.svcPct = servicePercent;
+            updatedOrder.removedItems = updatedOrder.removedItems || [];
+            updatedOrder.removedItems.push({ item: { ...updatedItem, qty: quantity }, by: currentUser.name, at: Date.now() });
+            if (quantity === updatedItem.qty) updatedOrder.items.splice(itemIndex, 1);
+            else updatedItem.qty -= quantity;
+            updatedOrder.sub = +updatedOrder.items.reduce((sum, entry) => sum + entry.qty * entry.price, 0).toFixed(2);
+            updatedOrder.svc = serviceEnabled ? +(updatedOrder.sub * servicePercent / 100).toFixed(2) : 0;
+            updatedOrder.total = +(updatedOrder.sub + Number(updatedOrder.taxa || 0) + updatedOrder.svc).toFixed(2);
+            renderAll(false);
+            if (await save()) toast('Item removido da mesa. Avise a cozinha se necessário.');
         }
         function adicionarItensMesa(n) {
             $('o-type').value = 'MESA';
@@ -3591,28 +3902,41 @@ R$ 130,00
                 delivery: { total: 0, products: 0, deliveryFee: 0, serviceFee: 0, byPayment: Object.fromEntries(PAYS.map(pay => [pay, 0])) },
                 tables: { total: 0, products: 0, deliveryFee: 0, serviceFee: 0, byPayment: Object.fromEntries(PAYS.map(pay => [pay, 0])) },
                 counter: { total: 0, products: 0, deliveryFee: 0, serviceFee: 0, byPayment: Object.fromEntries(PAYS.map(pay => [pay, 0])) },
-                attendants: {}
+                attendants: {},
+                deliveryDrivers: []
             };
 
+            const dispatchesByDriver = new Map();
+            (c.deliveryDispatches || []).forEach(dispatch => {
+                let entry = dispatchesByDriver.get(dispatch.driverId);
+                if (!entry) {
+                    entry = { id: dispatch.driverId, name: dispatch.driverName, count: 0, feeCents: 0 };
+                    dispatchesByDriver.set(dispatch.driverId, entry);
+                }
+                entry.count++;
+                entry.feeCents += Math.round(Number(dispatch.fee) * 100);
+            });
+            summary.deliveryDrivers = Array.from(dispatchesByDriver.values());
             const countedOrders = new Set();
             sales.forEach(m => {
                 const orderId = m.orderId || Number((m.desc || '').match(/Pedido Nº (\d+)/)?.[1]);
-                const order = S.orders.find(o => o.id === orderId) || m.orderSnapshot;
+                const order = m.orderSnapshot || S.orders.find(o => o.id === orderId);
                 if (!order) return;
                 const type = order.type || m.orderType;
                 const products = Number(order.sub ?? (order.items || []).reduce((sum, item) => sum + item.qty * item.price, 0));
-                const amount = Number(m.v || order.total || 0);
+                const amount = Number(m.v ?? order.total ?? 0);
                 const pay = m.pay || order.pay;
                 const category = type === 'DELIVERY' ? summary.delivery : type === 'MESA' ? summary.tables : summary.counter;
                 category.total += amount;
                 if (category.byPayment[pay] !== undefined) category.byPayment[pay] += amount;
-                const orderKey = String(orderId);
-                if (!countedOrders.has(orderKey)) {
+                const orderKey = `${orderId}:${m.adjustment === 'cancelamento' ? 'cancelamento' : 'venda'}`;
+                if (m.adjustment !== 'correcao' && !countedOrders.has(orderKey)) {
                     countedOrders.add(orderKey);
-                    category.products += products;
-                    if (type === 'DELIVERY') category.deliveryFee += Number(order.taxa || 0);
-                    category.serviceFee += Number(order.svc || 0);
-                    category.discount = (category.discount || 0) + Number(order.discount || 0);
+                    const sign = m.adjustment === 'cancelamento' ? -1 : 1;
+                    category.products += sign * products;
+                    if (type === 'DELIVERY') category.deliveryFee += sign * Number(order.taxa || 0);
+                    category.serviceFee += sign * Number(order.svc || 0);
+                    category.discount = (category.discount || 0) + sign * Number(order.discount || 0);
                 }
                 const attendant = order.by || m.by || 'Não informado';
                 summary.attendants[attendant] = (summary.attendants[attendant] || 0) + amount;
@@ -3633,8 +3957,9 @@ R$ 130,00
             const summary = c.summary || caixaResumo(c);
             const row = (label, value, cls = 'text-gray-300') => `<div class="flex justify-between gap-3 ${cls}"><span>${label}</span><span class="font-medium text-right">${value}</span></div>`;
             const methodRows = obj => PAYS.map(pay => row(esc(pay), money(obj.byPayment[pay] || 0))).join('');
-            const category = (title, data, includeFee) => `<div class="space-y-1.5 border-t border-dark-border pt-3"><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">${title}</h4>${methodRows(data)}${row('Valor dos produtos', money(data.products))}${includeFee ? row('Taxa de entrega', money(data.deliveryFee)) : ''}${data.serviceFee ? row('Serviço', money(data.serviceFee)) : ''}${data.discount ? row('Descontos', '- ' + money(data.discount)) : ''}${row('Total', money(data.total), 'font-bold text-white')}</div>`;
+            const category = (title, data, includeFee) => `<div class="space-y-1.5 border-t border-dark-border pt-3"><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">${title}</h4>${methodRows(data)}${row('Valor dos produtos', money(data.products))}${includeFee ? row('Taxa de entrega', money(data.deliveryFee)) : ''}${data.serviceFee ? row('Serviço', money(data.serviceFee)) : ''}${data.discount ? row('Descontos', data.discount < 0 ? '+ ' + money(-data.discount) : '- ' + money(data.discount)) : ''}${row('Total', money(data.total), 'font-bold text-white')}</div>`;
             const attendants = Object.entries(summary.attendants).sort((a, b) => b[1] - a[1]).map(([name, value]) => row(esc(name), money(value))).join('') || '<p class="text-xs text-gray-500">Sem vendas por atendente.</p>';
+            const drivers = (summary.deliveryDrivers || []).map(driver => row(`${esc(driver.name)} (${driver.count} entrega(s))`, money(driver.feeCents / 100))).join('') || '<p class="text-xs text-gray-500">Nenhuma entrega expedida nesta sessão.</p>';
             const withdrawal = Number(c.withdrawal || 0);
             const remaining = c.remainingCash === undefined ? summary.drawerCash : Number(c.remainingCash);
             return `<div class="space-y-4 text-xs">
@@ -3649,6 +3974,7 @@ R$ 130,00
                 ${category('Vendas mesas', summary.tables, false)}
                 ${category('Vendas balcão', summary.counter, false)}
                 <div class="space-y-1.5 border-t border-dark-border pt-3"><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Vendas por atendente</h4>${attendants}</div>
+                <div class="space-y-1.5 border-t border-dark-border pt-3"><h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Taxas por entregador (expedição)</h4>${drivers}</div>
             </div>`;
         }
         function renderCaixaLedger() {
@@ -3667,7 +3993,7 @@ R$ 130,00
             $('caixa-main-action-icon').setAttribute('data-lucide', isOpen ? 'lock' : 'unlock');
             $('caixa-count').textContent = isOpen ? `Total: ${m.length} lançamentos` : '0 lançamentos';
             const badge = { Venda: 'emerald', Suprimento: 'sky', Sangria: 'red' };
-            $('caixa-ledger-body').innerHTML = m.slice().reverse().map(x => `<tr class="hover:bg-dark-hover"><td class="p-3 font-mono text-gray-400">${new Date(x.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</td><td class="p-3 font-medium text-white">${esc(x.desc)}</td><td class="p-3 text-gray-400">${x.pay}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${badge[x.type]}-500/10 text-${badge[x.type]}-400">${x.type}</span></td><td class="p-3 text-right font-bold ${x.type === 'Sangria' ? 'text-red-400' : 'text-emerald-400'}">${x.type === 'Sangria' ? '- ' : ''}${money(x.v)}</td></tr>`).join('') || '<tr><td colspan="5" class="p-6 text-center text-gray-500">Nenhum lançamento</td></tr>';
+            $('caixa-ledger-body').innerHTML = m.slice().reverse().map(x => `<tr class="hover:bg-dark-hover"><td class="p-3 font-mono text-gray-400">${new Date(x.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</td><td class="p-3 font-medium text-white">${esc(x.desc)}</td><td class="p-3 text-gray-400">${esc(x.pay || '')}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${badge[x.type]}-500/10 text-${badge[x.type]}-400">${x.adjustment === 'cancelamento' ? 'Estorno' : x.adjustment === 'correcao' ? 'Correção' : x.type}</span></td><td class="p-3 text-right font-bold ${x.type === 'Sangria' || x.v < 0 ? 'text-red-400' : 'text-emerald-400'}">${x.type === 'Sangria' ? '- ' : ''}${money(x.v)}</td></tr>`).join('') || '<tr><td colspan="5" class="p-6 text-center text-gray-500">Nenhum lançamento</td></tr>';
             if (!isOpen) {
                 $('caixa-side').innerHTML = '<div class="bg-dark-card rounded-xl border border-dark-border p-4 text-xs text-gray-400">Os dados da sessão encerrada estão disponíveis no histórico.</div>';
                 lucide.createIcons();
@@ -3675,6 +4001,8 @@ R$ 130,00
             }
             const row = (a, b, cl = 'text-white') => `<div class="flex justify-between text-gray-400"><span>${a}</span><span class="font-medium ${cl}">${b}</span></div>`;
             $('caixa-side').innerHTML = `<div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-4"><div class="flex justify-between items-center border-b border-dark-border pb-2"><h3 class="font-bold text-sm text-gold-500 tracking-wide">RESUMO DO CAIXA</h3><button onclick="printCaixa()" class="text-xs text-gray-400 hover:text-white">Imprimir</button></div><div class="space-y-1.5 text-xs">${row('Saldo Inicial:', money(c.initial))}${row('Suprimentos (+):', money(sup), 'text-emerald-400')}${row('Sangrias (-):', '- ' + money(sang), 'text-red-400')}${row('Vendas em Dinheiro:', money(din))}<div class="pt-2 border-t border-dark-border flex justify-between font-bold text-sm text-gold-400"><span>VALOR EM CAIXA:</span><span>${money(caixaResumo(c).drawerCash)}</span></div></div><div class="pt-3 border-t border-dark-border space-y-1 text-xs"><h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">RESUMO DAS VENDAS</h4>${PAYS.map(p => row(p + ':', money(by(p)), 'text-gray-300')).join('')}<div class="flex justify-between font-bold text-white pt-1 border-t border-dark-border"><span>TOTAL VENDAS:</span><span class="text-gold-500">${money(tot)}</span></div></div></div>`;
+            const drivers = caixaResumo(c).deliveryDrivers;
+            $('caixa-side').innerHTML += `<div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-2 text-xs"><h4 class="font-bold text-gray-400 uppercase">Taxas por entregador (expedição)</h4>${drivers.map(driver => row(`${esc(driver.name)} (${driver.count} entrega(s))`, money(driver.feeCents / 100))).join('') || '<p class="text-gray-500">Nenhuma entrega expedida nesta sessão.</p>'}</div>`;
             lucide.createIcons();
         }
         function renderCaixaHistory() {
@@ -3736,42 +4064,21 @@ R$ 130,00
             if (type === 'Sangria' && v > caixaResumo(S.caixa).drawerCash) return toast('A sangria não pode ser maior que o dinheiro disponível no caixa.');
             S.caixa.movs.push({ t: Date.now(), type, desc: (prompt('Motivo / descrição:') || type).trim(), pay: 'Dinheiro', v }); renderAll();
         }
-        let thermalLogoDataUrlPromise;
         async function thermalBrandMarkup() {
-            if (!thermalLogoDataUrlPromise) {
-                const logoUrl = new URL('assets/logo-gabryelle.png', document.baseURI);
-                thermalLogoDataUrlPromise = fetch(logoUrl)
-                    .then(response => {
-                        if (!response.ok) throw new Error(`HTTP ${response.status} ao carregar ${logoUrl.href}`);
-                        return response.blob();
-                    })
-                    .then(blob => new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => typeof reader.result === 'string'
-                            ? resolve(reader.result)
-                            : reject(new Error('O navegador não conseguiu preparar a logo para impressão.'));
-                        reader.onerror = () => reject(new Error('Falha ao ler o arquivo da logo.'));
-                        reader.readAsDataURL(blob);
-                    }))
-                    .catch(error => {
-                        thermalLogoDataUrlPromise = null;
-                        throw error;
-                    });
-            }
-            const logo = await thermalLogoDataUrlPromise;
-            return `<img class="tk-logo" src="${logo}" alt="Logo Restaurante e Pizzaria Gabryelle"><div class="tk-c tk-brand" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerName || '')}</div>${qzSettings.headerSubtitle ? `<div class="tk-c tk-sm" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerSubtitle)}</div>` : ''}${qzSettings.headerContact ? `<div class="tk-c tk-sm" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerContact)}</div>` : ''}`;
+            return `<div class="tk-c tk-brand" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerName || '')}</div>${qzSettings.headerSubtitle ? `<div class="tk-c tk-sm" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerSubtitle)}</div>` : ''}${qzSettings.headerContact ? `<div class="tk-c tk-sm" style="color:#000!important;-webkit-text-fill-color:#000!important">${esc(qzSettings.headerContact)}</div>` : ''}`;
         }
         async function printCaixa(c = S.caixa) {
             try {
                 const summary = c.summary || caixaResumo(c);
                 const r = (a, b, cls = '') => `<div class="tk-row ${cls}"><span>${a}</span><span>${b}</span></div>`;
-                const category = (title, data, includeFee) => `<div class="tk-hr"></div><div class="tk-b">${title}</div>${PAYS.map(pay => r(esc(pay), money(data.byPayment[pay] || 0))).join('')}${r('Valor dos produtos', money(data.products))}${includeFee ? r('Taxa de entrega', money(data.deliveryFee)) : ''}${data.serviceFee ? r('Serviço', money(data.serviceFee)) : ''}${r('Total', money(data.total), 'tk-b')}`;
+                const category = (title, data, includeFee) => `<div class="tk-hr"></div><div class="tk-b">${title}</div>${PAYS.map(pay => r(esc(pay), money(data.byPayment[pay] || 0))).join('')}${r('Valor dos produtos', money(data.products))}${includeFee ? r('Taxa de entrega', money(data.deliveryFee)) : ''}${data.serviceFee ? r('Serviço', money(data.serviceFee)) : ''}${data.discount ? r('Descontos', data.discount < 0 ? '+ ' + money(-data.discount) : '- ' + money(data.discount)) : ''}${r('Total', money(data.total), 'tk-b')}`;
                 const attendants = Object.entries(summary.attendants).sort((a, b) => b[1] - a[1]).map(([name, value]) => r(esc(name), money(value))).join('');
+                const drivers = (summary.deliveryDrivers || []).map(driver => r(`${esc(driver.name)} (${driver.count} entrega(s))`, money(driver.feeCents / 100))).join('');
                 const markup = `${await thermalBrandMarkup()}<div class="tk-hr2"></div><div class="tk-c tk-b">RESUMO DO CAIXA</div><div class="tk-c tk-sm">Sessão #${esc(c.id)}</div><div class="tk-c tk-sm">Aberto em ${caixaDateTime(c.at)}</div>${c.closedAt ? `<div class="tk-c tk-sm">Fechado em ${caixaDateTime(c.closedAt)}</div>` : ''}<div class="tk-hr"></div>${r('Saldo inicial', money(c.initial))}${r('Suprimentos', money(summary.supplies))}${r('Sangrias', '- ' + money(summary.withdrawals))}${r('Vendas em dinheiro', money(summary.byPayment.Dinheiro || 0))}${r('Valor em caixa', money(summary.drawerCash), 'tk-b')}${r('Retirado no fechamento', money(c.withdrawal || 0))}${r('Ficou no caixa', money(c.remainingCash ?? summary.drawerCash), 'tk-b')}<div class="tk-hr"></div><div class="tk-b">RESUMO DAS VENDAS</div>${PAYS.map(pay => r(esc(pay), money(summary.byPayment[pay] || 0))).join('')}${r('TOTAL', money(summary.sales), 'tk-tot')}${category('VENDAS DELIVERY', summary.delivery, true)}${category('VENDAS MESAS', summary.tables, false)}${category('VENDAS BALCAO', summary.counter, false)}${attendants ? `<div class="tk-hr"></div><div class="tk-b">VENDAS POR ATENDENTE</div>${attendants}` : ''}${tkEnd}`;
                 const printer = qzSettings.sectors.find(sector => sector.id === 'general')?.printerId || qzSettings.cashierPrinter;
                 if (!printer) throw new Error('Configure a impressora do setor Geral nas configurações de impressão.');
                 await ensureQzConnected();
-                await sendQzPrint(printer, markup);
+                await sendQzPrint(printer, markup.replace(tkEnd, () => `${drivers ? `<div class="tk-hr"></div><div class="tk-b">TAXAS POR ENTREGADOR (EXPEDICAO)</div>${drivers}` : ''}${tkEnd}`));
                 setQzStatus('Resumo do caixa enviado para a impressora do caixa.');
                 toast('Resumo do caixa enviado para impressão.');
                 return true;
@@ -3867,7 +4174,6 @@ R$ 130,00
             closed.nextInitial = +nextInitial.toFixed(2);
             closed.summary = summary;
             S.caixaHistory.push(closed);
-            S.orders = S.orders.filter(isOrderOpen);
             selectedCashHistoryId = String(closed.id);
             $('caixa-history-date').value = caixaDateKey(closedAt);
             S.caixa = {
@@ -3906,7 +4212,8 @@ R$ 130,00
             const brand = await thermalBrandMarkup();
             const location = o.type === 'MESA' ? `MESA: ${o.mesa}` : where(o).toUpperCase();
             const tableLocation = o.type === 'MESA' ? `<div class="tk-c tk-table-number">${esc(location)}</div>` : '';
-            const top = (t) => `${brand}<div class="tk-hr2"></div><div class="tk-c tk-b">${t}</div><div class="tk-hr"></div>${tableLocation}<div class="tk-row tk-meta"><span>PEDIDO: #${o.id}</span>${tableLocation ? '' : `<span>${esc(location)}</span>`}</div><div class="tk-meta">DATA: ${dt}</div><div class="tk-meta">ATENDENTE: ${esc(o.by || '')}</div><div class="tk-hr"></div>`;
+            const deliveryOrderNumber = o.type === 'DELIVERY' ? `<div class="tk-c tk-order-number">PEDIDO: #${esc(o.id)}</div>` : '';
+            const top = (t) => `${brand}<div class="tk-hr2"></div><div class="tk-c tk-b">${t}</div><div class="tk-hr"></div>${tableLocation}${deliveryOrderNumber}<div class="tk-row tk-meta">${deliveryOrderNumber ? '' : `<span>PEDIDO: #${o.id}</span>`}${tableLocation ? '' : `<span>${esc(location)}</span>`}</div><div class="tk-meta">DATA: ${dt}</div><div class="tk-meta">ATENDENTE: ${esc(o.by || '')}</div><div class="tk-hr"></div>`;
             const messageMarkup = message => String(message || '').split(/\r?\n/)
                 .map(line => line.trim()).filter(Boolean)
                 .map(line => `<div>${esc(line)}</div>`).join('');
@@ -3935,7 +4242,7 @@ R$ 130,00
                     ? `<div class="tk-b">CLIENTE</div><div>${esc(o.cli)}</div><div>${esc(o.tel)}</div><div>${esc(o.end)}</div><div class="tk-b">Bairro: ${esc(o.bairro)}</div><div class="tk-hr"></div>`
                     : o.cli ? `<div class="tk-b">CLIENTE</div><div>${esc(o.cli)}</div><div class="tk-hr"></div>` : '';
                 const pay = o.accountPreview ? 'PRÉ-CONTA • AGUARDE O PAGAMENTO' :
-                    o.paid ? `PAGO • ${esc(o.pay)}` : (o.payPref ? `Pagar na entrega • ${esc(o.payPref)}` : 'A RECEBER');
+                    o.paid ? `PAGO • ${esc(o.pay)}` : (o.payPref ? `${o.serviceType === 'RETIRADA' ? 'Pagar na retirada' : 'Pagar na entrega'} • ${esc(o.payPref)}` : 'A RECEBER');
                 const orderRefs = o.accountPreview && o.orderRefs
                     ? `<div class="tk-b">PEDIDOS: ${esc(o.orderRefs)}</div><div class="tk-hr"></div>` : '';
                 const subtotal = Number(o.sub ?? items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0));
@@ -3958,12 +4265,17 @@ R$ 130,00
                     : '';
                 const adjustmentMarkup = (o.removedService ? `<div class="tk-row"><span>Serviço removido</span><span>${money(o.removedService)}</span></div>` : '')
                     + (o.discount ? `<div class="tk-row"><span>Desconto</span><span>- ${money(o.discount)}</span></div>` : '');
+                const cashChangeMarkup = type !== 'cancel' && o.type === 'DELIVERY' && o.deliveryCash
+                    ? o.deliveryCash.needsChange
+                        ? `<div class="tk-row tk-b"><span>Cliente paga (previsto)</span><span>${money(o.deliveryCash.tender)}</span></div><div class="tk-row tk-b"><span>Troco previsto</span><span>${money(o.deliveryCash.change)}</span></div>`
+                        : '<div class="tk-c tk-b">Cliente não precisa de troco</div>'
+                    : '';
                 h = top(type === 'cancel' ? 'COMPROVANTE DE CANCELAMENTO' : o.accountPreview ? 'PRÉ-CONTA DA MESA' : 'COMANDA GERAL') + orderRefs + cli
                   + '<div class="tk-c tk-b">ITENS DA COMANDA</div><div class="tk-hr"></div>'
                   + itemMarkup
                   + '<div class="tk-hr2"></div><div class="tk-b">RESUMO DA CONTA</div>'
                   + subtotalMarkup + feesMarkup + adjustmentMarkup
-                  + `<div class="tk-hr2"></div><div class="tk-row tk-tot"><span>${type === 'cancel' ? 'VALOR CANCELADO' : o.accountPreview ? 'TOTAL DA CONTA' : 'TOTAL'}</span><span>${money(o.total)}</span></div><div class="tk-hr2"></div><div class="tk-c tk-b">${type === 'cancel' ? 'PEDIDO CANCELADO' : pay}</div>${tableMessage ? `<div class="tk-hr"></div><div class="tk-c tk-sm">${messageMarkup(tableMessage)}</div>` : '<div class="tk-hr"></div><div class="tk-c tk-sm">Obrigado pela preferência!</div>'}`;
+                  + `<div class="tk-hr2"></div><div class="tk-row tk-tot"><span>${type === 'cancel' ? 'VALOR CANCELADO' : o.accountPreview ? 'TOTAL DA CONTA' : 'TOTAL'}</span><span>${money(o.total)}</span></div><div class="tk-hr2"></div><div class="tk-c tk-b">${type === 'cancel' ? 'PEDIDO CANCELADO' : pay}</div>${cashChangeMarkup}${tableMessage ? `<div class="tk-hr"></div><div class="tk-c tk-sm">${messageMarkup(tableMessage)}</div>` : '<div class="tk-hr"></div><div class="tk-c tk-sm">Obrigado pela preferência!</div>'}`;
             }
             const qrValue = type !== 'kitchen' && qzSettings.options.printQrCode
                 ? (o.type === 'MESA' ? qzSettings.tableQr || qzSettings.standardQr : qzSettings.standardQr)
@@ -4075,7 +4387,7 @@ R$ 130,00
         }
         function selCli(id) {
             const c = S.clientes.find(x => x.id === id); if (!c) return;
-            $('o-cli').value = c.cli; $('o-tel').value = formatBrazilPhone(c.tel); $('o-end').value = c.end; $('o-bairro').value = c.bairro; $('o-taxa').value = ['7', '8', '9', '10'].includes(String(c.taxa)) ? String(c.taxa) : '7';
+            $('o-cli').value = c.cli; $('o-tel').value = formatBrazilPhone(c.tel); $('o-end').value = c.end; $('o-bairro').value = c.bairro; $('o-taxa').value = ['6', '7', '8', '9', '10'].includes(String(c.taxa)) ? String(c.taxa) : '7';
             $('o-conf-txt').innerHTML = `${esc(c.cli)} • ${esc(formatBrazilPhone(c.tel))}<br>${esc(c.end)}<br>Bairro: ${esc(c.bairro)}`;
             $('o-conf').checked = false; $('o-conf-box').classList.remove('hidden'); cliLoaded = true;
             $('o-busca').value = ''; $('o-busca-res').classList.add('hidden'); renderCart();
