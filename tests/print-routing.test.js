@@ -1359,6 +1359,7 @@ test('admin order history cleanup leaves active orders and persists deletion tom
         isOrderOpen: order => !order.paid && order.status !== 'CANCELADO',
         toast() {},
         confirm: () => true,
+        archivePaidServiceFees() {},
         renderAll() {},
         save: async () => { saved = true; return true; }
     };
@@ -1378,6 +1379,28 @@ test('admin order history cleanup leaves active orders and persists deletion tom
     assert.equal(saved, true);
 });
 
+test('cash history is collapsed by default and retains its controls', () => {
+    const start = html.indexOf('<details class="bg-dark-card rounded-xl border border-dark-border overflow-hidden">');
+    const end = html.indexOf('</section>', start);
+    assert.ok(start >= 0 && end > start);
+    const history = html.slice(start, end);
+    assert.match(history, /^<details class="[^"]+">\s*<summary[^>]*>Histórico de caixas por data<\/summary>/);
+    const stack = [];
+    for (const match of history.matchAll(/<\/?(?:div|details|summary)\b[^>]*>/g)) {
+        const tag = match[0].match(/^<\/?(\w+)/)[1];
+        if (match[0].startsWith('</')) {
+            assert.equal(stack.pop(), tag, `Incorrect closing tag: ${match[0]}`);
+        } else {
+            stack.push(tag);
+        }
+    }
+    assert.deepEqual(stack, []);
+    for (const id of ['caixa-history-date', 'clear-cash-history', 'caixa-history-list', 'caixa-history-detail']) {
+        const position = history.indexOf(`id="${id}"`);
+        assert.ok(position >= 0 && position < history.indexOf('</details>'));
+    }
+});
+
 test('cash history cleanup requires administrator and tombstones cleared sessions', async () => {
     let saved = false;
     const context = {
@@ -1387,6 +1410,7 @@ test('cash history cleanup requires administrator and tombstones cleared session
         },
         isAdmin: () => true,
         confirm: () => true,
+        archivePaidServiceFees() {},
         renderAll() {},
         save: async () => { saved = true; return true; },
         toast() {}

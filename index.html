@@ -337,10 +337,27 @@
                     <div id="caixa-side" class="space-y-4"></div>
                 </div>
 
-                <div class="bg-dark-card rounded-xl border border-dark-border overflow-hidden">
+                <div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-3">
+                    <div>
+                        <h3 class="font-bold text-sm text-gray-200">Taxas de serviço das comandas pagas</h3>
+                        <p class="text-xs text-gray-400 mt-1">Escolha o período pela data do pagamento. Comandas canceladas e taxas removidas não entram; descontos não reduzem a taxa. Esta apuração não altera o caixa.</p>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="text-xs text-gray-400">De
+                            <input type="date" id="service-fee-start" onchange="renderServiceFees()" class="block mt-1 bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200">
+                        </label>
+                        <label class="text-xs text-gray-400">Até
+                            <input type="date" id="service-fee-end" onchange="renderServiceFees()" class="block mt-1 bg-dark-bg border border-dark-border rounded-lg p-2 text-gray-200">
+                        </label>
+                        <div id="service-fee-result" role="status" class="text-sm text-gold-400 font-bold"></div>
+                    </div>
+                    <p id="service-fee-warning" class="text-xs text-amber-400"></p>
+                </div>
+
+                <details class="bg-dark-card rounded-xl border border-dark-border overflow-hidden">
+                    <summary class="p-4 cursor-pointer font-bold text-sm text-gray-200">Histórico de caixas por data</summary>
                     <div class="p-4 border-b border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h3 class="font-bold text-sm text-gray-200">Histórico de caixas por data</h3>
                             <p class="text-xs text-gray-400 mt-1">Selecione uma data para consultar os caixas encerrados.</p>
                         </div>
                         <div class="flex items-center gap-2">
@@ -350,7 +367,7 @@
                     </div>
                     <div id="caixa-history-list" class="divide-y divide-dark-border"></div>
                     <div id="caixa-history-detail" class="hidden border-t border-dark-border p-4"></div>
-                </div>
+                </details>
             </section>
 
             <!-- MÓDULO 2: GESTÃO DE EQUIPE & GARÇONS -->
@@ -976,6 +993,8 @@ R$ 130,00
             renderUsersTable();
             renderCaixaLedger();
             renderCaixaHistory();
+            initServiceFeeDates();
+            renderServiceFees();
             renderMesasGrid();
             renderOrdersList();
             populateUserSelect();
@@ -1213,6 +1232,7 @@ R$ 130,00
             const updatedAt = new Date().toISOString();
             let startedSharedSave = false;
             try {
+                archivePaidServiceFees();
                 localStorage.setItem(KEY, JSON.stringify(S));
                 if (supabaseClient) {
                     sharedStateSaveCount++;
@@ -1248,6 +1268,7 @@ R$ 130,00
         async function persistCashStatusForOnlineOrders() {
             if (!supabaseClient) throw new Error('Supabase indisponível; não foi possível sincronizar o status do caixa.');
             const updatedAt = new Date().toISOString();
+            archivePaidServiceFees();
             localStorage.setItem(KEY, JSON.stringify(S));
             sharedStateSaveCount++;
             try {
@@ -3870,6 +3891,7 @@ R$ 130,00
             renderMesasGrid();
             renderCaixaLedger();
             renderCaixaHistory();
+            renderServiceFees();
             if (persist) save();
         }
 
@@ -3925,6 +3947,7 @@ R$ 130,00
             if (!historicalOrders.length) return toast('Não há pedidos concluídos ou cancelados para limpar.');
             if (!confirm(`Serão removidos ${historicalOrders.length} pedido(s) concluído(s) ou cancelado(s). Pedidos em preparação ou aguardando pagamento serão mantidos. Deseja continuar?`)) return;
 
+            archivePaidServiceFees();
             S.deletedOrderHistoryIds = [...new Set([
                 ...(S.deletedOrderHistoryIds || []).map(String),
                 ...historicalOrders.map(order => String(order.id))
@@ -4136,6 +4159,80 @@ R$ 130,00
         }
 
         // ---------- Caixa ----------
+        function serviceFeeRecords(state) {
+            const records = new Map((Array.isArray(state.serviceFeeArchive) ? state.serviceFeeArchive : [])
+                .map(record => [String(record.orderId), record]));
+            const paymentTimes = new Map();
+            [state.caixa, ...(state.caixaHistory || [])].forEach(session => {
+                (session?.movs || []).forEach(movement => {
+                    if (movement.type !== 'Venda' || movement.adjustment || movement.t == null) return;
+                    const id = movement.orderId ?? (movement.desc || '').match(/Pedido Nº (\d+)/)?.[1];
+                    const time = new Date(movement.t).getTime();
+                    if (id == null || !Number.isFinite(time)) return;
+                    const key = String(id);
+                    if (!paymentTimes.has(key) || time < paymentTimes.get(key)) paymentTimes.set(key, time);
+                });
+            });
+            (state.orders || []).forEach(order => {
+                const id = String(order.id);
+                if (order.type !== 'MESA' || !order.paid || order.status === 'CANCELADO') {
+                    records.delete(id);
+                    return;
+                }
+                const existing = records.get(id);
+                const paidAt = [order.paidAt, existing?.paidAt, paymentTimes.get(id)]
+                    .find(value => value != null && Number.isFinite(new Date(value).getTime())) ?? null;
+                const service = Number(order.svc ?? 0);
+                records.set(id, {
+                    orderId: id,
+                    paidAt,
+                    serviceCents: Number.isFinite(service) && service >= 0 ? Math.round(service * 100) : null
+                });
+            });
+            return [...records.values()];
+        }
+        function archivePaidServiceFees() {
+            S.serviceFeeArchive = serviceFeeRecords(S);
+        }
+        function calculateServiceFees(records, start, end) {
+            let cents = 0, count = 0, unavailable = 0;
+            records.forEach(record => {
+                if (record.paidAt == null || !Number.isFinite(new Date(record.paidAt).getTime())
+                    || !Number.isSafeInteger(record.serviceCents) || record.serviceCents < 0) {
+                    unavailable++;
+                    return;
+                }
+                const date = caixaDateKey(record.paidAt);
+                if (date >= start && date <= end) {
+                    cents += record.serviceCents;
+                    count++;
+                }
+            });
+            return { cents, count, unavailable };
+        }
+        function initServiceFeeDates() {
+            const today = new Date();
+            const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+            const sunday = new Date(monday);
+            sunday.setDate(sunday.getDate() + 6);
+            $('service-fee-start').value = caixaDateKey(monday);
+            $('service-fee-end').value = caixaDateKey(sunday);
+        }
+        function renderServiceFees() {
+            const start = $('service-fee-start').value, end = $('service-fee-end').value;
+            const result = $('service-fee-result'), warning = $('service-fee-warning');
+            if (!start || !end || start > end) {
+                result.textContent = 'Selecione um período válido.';
+                warning.textContent = '';
+                return;
+            }
+            const summary = calculateServiceFees(serviceFeeRecords(S), start, end);
+            result.textContent = `${money(summary.cents / 100)} • ${summary.count} comanda(s) paga(s)`;
+            warning.textContent = (summary.unavailable
+                ? `${summary.unavailable} comanda(s) sem data de pagamento ou taxa válida não puderam ser incluídas. `
+                : '') + 'Comandas apagadas antes desta atualização podem não estar disponíveis.';
+        }
         function caixaResumo(c) {
             const movs = c.movs || [], sales = movs.filter(m => m.type === 'Venda');
             const sumType = type => movs.filter(m => m.type === type).reduce((sum, m) => sum + Number(m.v || 0), 0);
@@ -4283,6 +4380,7 @@ R$ 130,00
             if (!isAdmin()) return toast('Somente o administrador pode limpar o histórico do caixa.');
             if (!S.caixaHistory.length) return toast('Não há registros no histórico para limpar.');
             if (!confirm(`Isso apagará permanentemente ${S.caixaHistory.length} sessão(ões) encerrada(s) do histórico. O caixa atualmente aberto não será alterado. Deseja continuar?`)) return;
+            archivePaidServiceFees();
             const deletedSessionIds = S.caixaHistory.map(session => String(session.id));
             if (S.caixa?.status === 'FECHADO' && S.caixa.id !== undefined) {
                 deletedSessionIds.push(String(S.caixa.id));
